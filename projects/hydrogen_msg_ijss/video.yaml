@@ -26,6 +26,7 @@ scenes:
     voice_sources: [cloned]
     beat_kind: standard
     on_screen: Why does the tiny foil trap more
+    narration: "Bend a thick metal bar and a micron-thin foil to the same surface strain. Surprisingly, the tiny foil traps far more hydrogen than the thick bar. Why?"
     equation: ""
     manim_scene: scenes/hydrogen_msg_scenes.py:HookSizePuzzleScene
     zoom_pip: false
@@ -38,6 +39,7 @@ scenes:
     voice_sources: [human]
     beat_kind: standard
     on_screen: Classical models miss the size effect
+    narration: "Classical plasticity has no built-in length scale, so it predicts the exact same hydrogen uptake at every thickness. At the micron scale, that picture breaks down."
     equation: ""
     manim_scene: ""
     zoom_pip: true
@@ -56,6 +58,7 @@ scenes:
     voice_sources: [cloned]
     beat_kind: standard
     on_screen: Strain gradients add hydrogen traps
+    narration: "Starting from Taylor hardening, mechanism-based strain gradient plasticity adds a length scale times the strain gradient. That extra curvature creates geometrically necessary dislocations, which act as new hydrogen trap sites."
     equation: N_{\mathrm{T}} = \frac{\chi}{lb^{2}}\bigl(f^{2}(\varepsilon_e) + l\eta\bigr)
     manim_scene: scenes/hydrogen_msg_scenes.py:TrapDensityMorphScene
     zoom_pip: false
@@ -68,6 +71,7 @@ scenes:
     voice_sources: [human]
     beat_kind: standard
     on_screen: Two channels raise hydrogen uptake
+    narration: "Hydrogen enters through two channels at once. Hydrostatic stress pulls atoms into the crystal lattice, while dislocation cores trap hydrogen tightly inside the metal."
     equation: \theta_L = \theta_L^{0} \exp\left(\frac{\sigma_{\mathrm{m}} V_H}{RT}\right)
     manim_scene: ""
     zoom_pip: true
@@ -86,6 +90,7 @@ scenes:
     voice_sources: [cloned]
     beat_kind: standard
     on_screen: Uptake grows as size shrinks
+    narration: "We derive exact and semi-analytical solutions for three classic geometries: a thin wire in torsion, a thin foil in bending, and a spherical void under tension. In all three cases, hydrogen uptake climbs sharply as the sample shrinks."
     equation: ""
     manim_scene: scenes/hydrogen_msg_scenes.py:ThreeGeometries3DScene
     zoom_pip: false
@@ -98,6 +103,7 @@ scenes:
     voice_sources: [human]
     beat_kind: standard
     on_screen: Softening and checks confirm the solutions
+    narration: "Even when trapped hydrogen softens local plastic flow, full finite element simulations match our analytical predictions closely across length scales."
     equation: \sigma_e^{\mathrm{HELP}} = (1 - \xi\theta_T)\sigma_e^{(0)}
     manim_scene: ""
     zoom_pip: true
@@ -116,6 +122,7 @@ scenes:
     voice_sources: [human]
     beat_kind: standard
     on_screen: Smaller samples trap more hydrogen
+    narration: "The takeaway is simple: smaller deformed samples build stronger strain gradients and trap more hydrogen. Explore the interactive web app and full open-source code in the links below."
     equation: ""
     manim_scene: scenes/hydrogen_msg_scenes.py:ClosingCtaScene
     zoom_pip: false

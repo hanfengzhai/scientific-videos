@@ -11,7 +11,13 @@ EQ_DPI = 600
 
 
 def _which_optional(name):
-    return shutil.which(name) or ""
+    found = shutil.which(name)
+    if found:
+        return found
+    tiny = Path.home() / ".TinyTeX" / "bin" / "x86_64-linux" / name
+    if tiny.is_file():
+        return str(tiny)
+    return ""
 
 
 def _hex_rgb(color):
@@ -71,14 +77,12 @@ class DeckBuilder:
         work = self.eq_dir / f".tex_{scene.id}"
         work.mkdir(parents=True, exist_ok=True)
         tex_path = work / "equation.tex"
-        ink = self.tokens.ink.lstrip("#")
         body = (
             "\\documentclass[preview,border=10pt]{standalone}\n"
             + LMODERN_PREAMBLE
             + "\\usepackage{xcolor}\n"
-            + f"\\definecolor{{ink}}{{HTML}}{{{ink}}}\n"
             + "\\begin{document}\n"
-            + "\\color{ink}\n"
+            + "\\color{black}\n"
             + f"$\\displaystyle {tex}$\n"
             + "\\end{document}\n"
         )

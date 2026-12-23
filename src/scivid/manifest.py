@@ -97,6 +97,7 @@ class SceneSpec:
     voice_sources: tuple = ()
     beat_kind: str = "standard"
     on_screen: str = ""
+    narration: str = ""
     equation: str = ""
     manim_scene: str = ""
     zoom_pip: bool = False
@@ -108,6 +109,7 @@ class SceneSpec:
         _require(self.speaker in ALLOWED_SPEAKERS, f"unknown speaker: {self.speaker}")
         _require(self.voice_kind in ALLOWED_VOICE_KINDS, f"unknown voice_kind: {self.voice_kind}")
         _require(self.beat_kind in ALLOWED_BEAT_KINDS, f"unknown beat_kind: {self.beat_kind}")
+        _require(isinstance(self.narration, str), "narration must be a string")
         _require(float(self.duration_s) > 0.0, "duration_s must be positive")
         sources = tuple(self.voice_sources) if self.voice_sources else (self.voice_kind,)
         object.__setattr__(self, "voice_sources", sources)
@@ -216,6 +218,7 @@ class ManifestLoader:
                 voice_sources=tuple(sources),
                 beat_kind=str(item.get("beat_kind", "standard")),
                 on_screen=str(item.get("on_screen", "")),
+                narration=str(item.get("narration", "")),
                 equation=str(item.get("equation", "")),
                 manim_scene=str(item.get("manim_scene", "")),
                 zoom_pip=bool(item.get("zoom_pip", False)),
@@ -246,7 +249,7 @@ class ManifestLoader:
                 "duration_s": scene.duration_s, "speaker": scene.speaker,
                 "voice_kind": scene.voice_kind, "voice_sources": list(scene.voice_sources),
                 "beat_kind": scene.beat_kind, "on_screen": scene.on_screen,
-                "equation": scene.equation, "manim_scene": scene.manim_scene,
+                "narration": scene.narration, "equation": scene.equation, "manim_scene": scene.manim_scene,
                 "zoom_pip": scene.zoom_pip,
                 "slide": {
                     "title": scene.slide.title, "body": scene.slide.body,

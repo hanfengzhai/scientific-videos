@@ -1,5 +1,5 @@
 from pathlib import Path
-import json, os, shutil, subprocess
+import json, os, shutil, subprocess, sys
 
 from scivid.manifest import load_profile
 from scivid.normalizer import even_size, hex_to_ffmpeg
@@ -12,9 +12,38 @@ LMODERN_PREAMBLE = (
     "\\usepackage{amsmath,amssymb}\n"
 )
 FONT_NAME = "Latin Modern Roman"
-FONT_SIZE = 36
+FONT_SIZE = 44
 SCALE_MIN = 0.75
 SCALE_MAX = 1.35
+
+
+def _tex_bin_dirs():
+    dirs = []
+    tiny = Path.home() / ".TinyTeX" / "bin" / "x86_64-linux"
+    if tiny.is_dir():
+        dirs.append(str(tiny))
+    for tool in ("dvisvgm", "pdflatex", "latex"):
+        found = shutil.which(tool)
+        if found:
+            parent = str(Path(found).resolve().parent)
+            if parent not in dirs:
+                dirs.append(parent)
+    return dirs
+
+
+def _escape_latex_text(text):
+    replacements = {
+        "\\": r"\textbackslash{}",
+        "&": r"\&",
+        "%": r"\%",
+        "$": r"\$",
+        "#": r"\#",
+        "_": r"\_",
+        "{": r"\{",
+        "}": r"\}",
+        "~": r"\textasciitilde{}",
+        "^": r"\textasciicircum{}"}
+    return "".join(replacements.get(ch, ch) for ch in str(text))
 
 
 def _which_optional(name):
@@ -165,6 +194,10 @@ class ManimSceneBuilder:
         src_root = str(Path(__file__).resolve().parents[1])
         old = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = src_root if not old else src_root + os.pathsep + old
+        tex_dirs = _tex_bin_dirs()
+        if tex_dirs:
+            cur_path = env.get("PATH", "")
+            env["PATH"] = os.pathsep.join(tex_dirs) + (os.pathsep + cur_path if cur_path else "")
         return env
 
 
@@ -204,7 +237,8 @@ class ManimRunner:
             return self.make_animated_card(dst, duration, title=scene.on_screen or scene.title)
         try:
             return self._render_manim(scene, duration, dst)
-        except Exception:
+        except Exception as exc:
+            print(f"[manim error] {scene.id}: {exc}", file=sys.stderr)
             return self.make_animated_card(dst, duration, title=scene.on_screen or scene.title)
 
     def make_animated_card(self, dst, duration_s, title=""):
@@ -354,8 +388,8 @@ def _build_scene_classes():
             return self.timeline.cue_duration(self.scene_id, self.default_duration_s)
 
         def make_text(self, text, color=None):
-            return manim.Text(
-                str(text), font=self.font_name, font_size=self.font_size,
+            return manim.Tex(
+                _escape_latex_text(text), font_size=self.font_size,
                 color=color if color is not None else self.ink())
 
         def make_math(self, tex, color=None):
@@ -415,8 +449,8 @@ def _build_scene_classes():
             return self.timeline.cue_duration(self.scene_id, self.default_duration_s)
 
         def make_text(self, text, color=None):
-            return manim.Text(
-                str(text), font=self.font_name, font_size=self.font_size,
+            return manim.Tex(
+                _escape_latex_text(text), font_size=self.font_size,
                 color=color if color is not None else self.ink())
 
         def make_math(self, tex, color=None):

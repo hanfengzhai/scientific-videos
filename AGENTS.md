@@ -24,6 +24,7 @@ Each scene needs a short on-screen line, at most one equation, and a speaker tag
 
 ## Beat rules
 
+- All on-screen text and math MUST use genuine LaTeX Latin Modern Roman (`manim.Tex` / `manim.MathTex` with `\usepackage{lmodern}`), never `manim.Text(...)` sans-serif fallbacks.
 - At most one equation per beat.
 - Soft warning above 12 on-screen words.
 - Hard cap: 16 words on a standard beat, 24 words on a `worked_example` beat.
@@ -54,10 +55,10 @@ This writes `projects/<slug>/build/timeline.json` with `cue_id`, `duration_s`, `
 scivid decks projects/<slug>/video.yaml
 ```
 
-4. Build picture to the timeline:
+4. Build picture to the timeline (add `--voice edge_tts --fit-voice` for neural narration preview before Zoom ingest):
 
 ```bash
-scivid build projects/<slug>/video.yaml --profile proxy
+scivid build projects/<slug>/video.yaml --profile proxy --voice edge_tts --fit-voice
 scivid build projects/<slug>/video.yaml --profile master
 ```
 

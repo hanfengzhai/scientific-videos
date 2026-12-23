@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
-import json, os, wave
+import asyncio, json, os, shutil, subprocess, time, wave
 
 from scivid.normalizer import AUDIO_RATE
 
@@ -19,9 +19,9 @@ class VoiceBackend(ABC):
     name = "base"
 
     def synthesize(self, text, duration_s, out_wav, speaker="host", voice_kind="cloned",
-                   voice_sources=()):
+                   voice_sources=(), allow_preview_human=False):
         reject_mixed_voice(voice_kind, voice_sources)
-        if voice_kind == "human":
+        if voice_kind == "human" and not allow_preview_human:
             raise ValueError("human segments must come from Zoom ingest, not a cloned backend")
         if float(duration_s) <= 0.0:
             raise ValueError("duration_s must be positive")
@@ -143,9 +143,64 @@ class ApiTtsVoice(VoiceBackend):
         return {"wav": str(out_wav), "srt": str(srt), "speaker": speaker, "backend": self.name}
 
 
+class EdgeTtsVoice(VoiceBackend):
+    name = "edge_tts"
+    DEFAULT_VOICES = {
+        "ai_host": "en-US-AndrewNeural",
+        "ai": "en-US-AndrewNeural",
+        "host": "en-US-AndrewNeural",
+        "human_zoom": "en-US-BrianNeural",
+        "co_author": "en-US-EmmaNeural"}
+
+    def __init__(self, voice=None, rate="+0%"):
+        self.voice = voice
+        self.rate = str(rate)
+
+    def _synthesize(self, text, duration_s, out_wav, speaker):
+        try:
+            import edge_tts
+        except ImportError as exc:
+            raise ValueError("edge-tts is required for EdgeTtsVoice") from exc
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise ValueError("ffmpeg is required to convert EdgeTtsVoice audio to wav")
+        spoken = (text or "").strip() or " "
+        chosen = self.voice or self.DEFAULT_VOICES.get(speaker, "en-US-AndrewNeural")
+        mp3_path = out_wav.with_suffix(".mp3")
+        last_exc = None
+        fallback_voices = (chosen, chosen, "en-US-GuyNeural", "en-US-ChristopherNeural")
+        for attempt, voice_name in enumerate(fallback_voices):
+            try:
+                if mp3_path.is_file():
+                    mp3_path.unlink()
+                asyncio.run(edge_tts.Communicate(spoken, voice=voice_name, rate=self.rate).save(str(mp3_path)))
+                if mp3_path.is_file() and mp3_path.stat().st_size > 200:
+                    chosen = voice_name
+                    last_exc = None
+                    break
+            except Exception as exc:
+                last_exc = exc
+                time.sleep(1.5 * (attempt + 1))
+        if last_exc is not None:
+            raise ValueError(f"edge_tts failed after retries: {last_exc}") from last_exc
+        cmd = [
+            ffmpeg, "-y", "-i", str(mp3_path),
+            "-ar", str(AUDIO_RATE), "-ac", "2", "-c:a", "pcm_s16le", str(out_wav)]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if mp3_path.is_file():
+            mp3_path.unlink()
+        if result.returncode != 0:
+            raise ValueError(result.stderr[-2000:] or "ffmpeg edge_tts conversion failed")
+        print(f"---> saved data: {out_wav}")
+        srt = out_wav.with_suffix(".srt")
+        self.write_subtitles(spoken, duration_s, srt)
+        return {"wav": str(out_wav), "srt": str(srt), "speaker": speaker, "voice": chosen, "backend": self.name}
+
+
 def load_voice_backend(name):
     table = {
         "silent": SilentPlaceholderVoice,
+        "edge_tts": EdgeTtsVoice,
         "kokoro": KokoroLocalVoice,
         "api": ApiTtsVoice}
     if name not in table:

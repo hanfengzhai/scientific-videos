@@ -5,15 +5,18 @@ from scivid.audio_ingest import Timeline, TimelineCue
 from scivid.manifest import ManifestLoader, load_profile
 from scivid.normalizer import AUDIO_RATE, ClipNormalizer, which_tool
 from scivid.themes import load_theme
-from scivid.voice import SilentPlaceholderVoice, reject_mixed_voice
+from scivid.voice import SilentPlaceholderVoice, load_voice_backend, reject_mixed_voice
 
 
 class MasterAssembler:
-    def __init__(self, manifest, profile="master", burn_subtitles=None):
+    def __init__(self, manifest, profile="master", burn_subtitles=None,
+                 voice_backend="silent", fit_voice=False):
         self.manifest = manifest
         self.profile = load_profile(profile) if isinstance(profile, str) else profile
         self.theme = load_theme(manifest.theme)
         self.burn_subtitles = manifest.burn_subtitles if burn_subtitles is None else bool(burn_subtitles)
+        self.voice_backend = str(voice_backend or "silent")
+        self.fit_voice = bool(fit_voice)
         self.project_dir = Path(manifest.project_dir)
         self.build_dir = self.project_dir / "build"
         self.normalizer = ClipNormalizer(
@@ -76,8 +79,15 @@ class MasterAssembler:
         raw = self._find_source_clip(scene, cue)
         work = self.build_dir / "scenes"
         work.mkdir(parents=True, exist_ok=True)
+        voice_wav = None
+        if self.voice_backend != "silent" and not self._is_human_zoom_clip(scene, raw):
+            voice_wav, speech_dur = self._synthesize_scene_voice(scene, duration, work)
+            if self.fit_voice:
+                duration = max(5.0, speech_dur + 1.2)
+            else:
+                duration = max(duration, speech_dur + 0.8)
         if raw is None:
-            if not dry_fallback and scene.kind.startswith("manim"):
+            if not dry_fallback and (scene.kind.startswith("manim") or scene.kind == "slide_zoom"):
                 try:
                     from scivid.manim_runner import ManimRunner
                     raw = ManimRunner(
@@ -88,6 +98,9 @@ class MasterAssembler:
             else:
                 raw = work / f"{scene.id}_card.mp4"
                 self.normalizer.make_theme_card(raw, self.theme, duration, title=scene.title)
+        if voice_wav is not None and voice_wav.is_file():
+            muxed = work / f"{scene.id}_voiced.mp4"
+            raw = self._mux_voice(raw, voice_wav, muxed, duration)
         norm = work / f"{scene.id}_norm.mp4"
         self.normalizer.normalize(raw, norm, duration_s=duration)
         cam = self._find_cam(scene)
@@ -189,6 +202,38 @@ class MasterAssembler:
             if path.is_file():
                 return path
         return None
+
+    def _is_human_zoom_clip(self, scene, raw):
+        if raw is None:
+            return False
+        zoom_dir = (self.project_dir / "zoom").resolve()
+        try:
+            Path(raw).resolve().relative_to(zoom_dir)
+            return True
+        except ValueError:
+            return False
+
+    def _synthesize_scene_voice(self, scene, duration, work):
+        backend = load_voice_backend(self.voice_backend)
+        wav = work / f"{scene.id}_voice.wav"
+        spoken = scene.narration or scene.on_screen or scene.title
+        backend.synthesize(
+            spoken, duration, wav, speaker=scene.speaker,
+            voice_kind=scene.voice_kind, voice_sources=scene.voice_sources,
+            allow_preview_human=True)
+        speech_dur = float(self.normalizer.probe(wav)["duration_s"])
+        return wav, speech_dur
+
+    def _mux_voice(self, video_src, voice_wav, dst, duration):
+        cmd = [
+            self.ffmpeg, "-y", "-i", str(video_src), "-i", str(voice_wav),
+            "-filter_complex", f"[1:a]aresample={AUDIO_RATE},apad[aout]",
+            "-map", "0:v:0", "-map", "[aout]",
+            "-c:v", "copy", "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
+            "-t", f"{float(duration):.4f}", "-movflags", "+faststart", str(dst)]
+        self._run(cmd)
+        print(f"---> saved video: {dst}")
+        return dst
 
     def _placeholder_voice_clip(self, scene, duration, work):
         voice = SilentPlaceholderVoice()

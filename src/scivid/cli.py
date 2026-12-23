@@ -88,7 +88,9 @@ class SciVidCLI:
             for line in BeatLinter().report_lines(issues):
                 print(line)
             raise ValueError("lint failed")
-        MasterAssembler(manifest, profile=args.profile).build(dry_fallback=args.dry_fallback)
+        MasterAssembler(
+            manifest, profile=args.profile, voice_backend=args.voice,
+            fit_voice=args.fit_voice).build(dry_fallback=args.dry_fallback)
         return 0
 
     def cmd_package(self, args):
@@ -145,6 +147,8 @@ class SciVidCLI:
         build = sub.add_parser("build", help="assemble proxy or master video")
         build.add_argument("manifest")
         build.add_argument("--profile", default="proxy", choices=("proxy", "master", "uhd", "4k"))
+        build.add_argument("--voice", default="silent", choices=("silent", "edge_tts", "kokoro", "api"))
+        build.add_argument("--fit-voice", action="store_true")
         build.add_argument("--dry-fallback", action="store_true")
 
         package = sub.add_parser("package", help="write YouTube chapters and description")

@@ -179,3 +179,15 @@ def test_timeline_helper_clamps_scale_to_range(tmp_path):
     mid = helper.scaled_run_time(2.0, 8.0)
     scale = mid / 2.0
     assert SCALE_MIN <= scale <= SCALE_MAX
+
+
+def test_manim_runner_enforces_latex_tex_not_pango_text():
+    from pathlib import Path
+    from scivid.manim_runner import _escape_latex_text
+    from scivid.voice import EdgeTtsVoice, load_voice_backend
+
+    src = (Path(__file__).resolve().parents[1] / "src" / "scivid" / "manim_runner.py").read_text(encoding="utf-8")
+    assert "manim.Text(" not in src
+    assert "manim.Tex(" in src
+    assert _escape_latex_text("100% H_2 & O") == r"100\% H\_2 \& O"
+    assert isinstance(load_voice_backend("edge_tts"), EdgeTtsVoice)

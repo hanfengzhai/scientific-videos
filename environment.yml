@@ -12,4 +12,5 @@ dependencies:
   - pytest
   - pip
   - pip:
+      - edge-tts
       - -e .[core,dev]
