@@ -1,0 +1,121 @@
+slug: hydrogen_msg_ijss
+title: "Size-dependent hydrogen trapping in mechanism-based strain gradient plasticity: analytical and semi-analytical solutions"
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+summary: A five minute explainer that opens on a size puzzle, names the missing length, morphs trap density, walks two uptake channels, shows three geometries, then closes on the web app and code.
+youtube_title: "Size-dependent hydrogen trapping in mechanism-based strain gradient plasticity: analytical and semi-analytical solutions"
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.35
+burn_subtitles: false
+links:
+  doi: ""
+  arxiv: ""
+  github: https://github.com/hanfengzhai/HydrogenMSG
+  web: https://hanfengzhai.github.io/HydrogenMSG.html
+scenes:
+  - id: s01_hook
+    kind: manim_2d
+    title: Open the size puzzle
+    duration_s: 20.0
+    speaker: ai_host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Why does the tiny foil trap more
+    equation: ""
+    manim_scene: scenes/hydrogen_msg_scenes.py:HookSizePuzzleScene
+    zoom_pip: false
+  - id: s02_gap
+    kind: slide_zoom
+    title: Name the missing length
+    duration_s: 40.0
+    speaker: human_zoom
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Classical models miss the size effect
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Classical models miss the size effect
+      body: Classical models miss the size effect
+      equation: ""
+      gif: ""
+      image: ""
+  - id: s03_msg_traps
+    kind: manim_2d
+    title: Morph to trap density
+    duration_s: 55.0
+    speaker: ai_host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Strain gradients add hydrogen traps
+    equation: N_{\mathrm{T}} = \frac{\chi}{lb^{2}}\bigl(f^{2}(\varepsilon_e) + l\eta\bigr)
+    manim_scene: scenes/hydrogen_msg_scenes.py:TrapDensityMorphScene
+    zoom_pip: false
+  - id: s04_two_channels
+    kind: slide_zoom
+    title: Walk the two channels
+    duration_s: 55.0
+    speaker: human_zoom
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Two channels raise hydrogen uptake
+    equation: \theta_L = \theta_L^{0} \exp\left(\frac{\sigma_{\mathrm{m}} V_H}{RT}\right)
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Two channels raise hydrogen uptake
+      body: Two channels raise hydrogen uptake
+      equation: \theta_L = \theta_L^{0} \exp\left(\frac{\sigma_{\mathrm{m}} V_H}{RT}\right)
+      gif: ""
+      image: assets/channels_bunny.png
+  - id: s05_geometries
+    kind: manim_3d
+    title: Show three geometries
+    duration_s: 65.0
+    speaker: ai_host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Uptake grows as size shrinks
+    equation: ""
+    manim_scene: scenes/hydrogen_msg_scenes.py:ThreeGeometries3DScene
+    zoom_pip: false
+  - id: s06_help_fem
+    kind: slide_zoom
+    title: Softening and FEM checks
+    duration_s: 40.0
+    speaker: human_zoom
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Softening and checks confirm the solutions
+    equation: \sigma_e^{\mathrm{HELP}} = (1 - \xi\theta_T)\sigma_e^{(0)}
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Softening and checks confirm the solutions
+      body: Softening and checks confirm the solutions
+      equation: \sigma_e^{\mathrm{HELP}} = (1 - \xi\theta_T)\sigma_e^{(0)}
+      gif: ""
+      image: ""
+  - id: s07_cta
+    kind: manim_2d
+    title: Close with links
+    duration_s: 25.0
+    speaker: human_zoom
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Smaller samples trap more hydrogen
+    equation: ""
+    manim_scene: scenes/hydrogen_msg_scenes.py:ClosingCtaScene
+    zoom_pip: false

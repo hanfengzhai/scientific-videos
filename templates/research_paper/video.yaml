@@ -1,0 +1,97 @@
+slug: research_paper
+title: Size effect in a shrinking sample
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+summary: A five minute explainer that opens on a visual puzzle, states the gap, shows the method, then lands on 3D evidence and a code link.
+youtube_title: Size effect in a shrinking sample
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.35
+burn_subtitles: false
+links:
+  doi: ""
+  arxiv: ""
+  github: ""
+  web: ""
+scenes:
+  - id: s01_hook
+    kind: manim_2d
+    title: Open on the size puzzle
+    duration_s: 20.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: A shrinking sample grows stronger
+    equation: ""
+    manim_scene: scenes/hook_scene.py:HookScene
+    zoom_pip: false
+  - id: s02_gap
+    kind: slide_zoom
+    title: Name the gap
+    duration_s: 55.0
+    speaker: co_author
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Older models miss this size effect
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Older models miss this size effect
+      body: Older models miss this size effect
+      equation: ""
+      gif: ""
+      image: ""
+  - id: s03_method
+    kind: slide_zoom
+    title: Show the method morph
+    duration_s: 70.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: One length scale morphs the map
+    equation: \ell / \ell_0
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: One length scale morphs the map
+      body: One length scale morphs the map
+      equation: \ell / \ell_0
+      gif: assets/method.gif
+      image: ""
+  - id: s04_evidence
+    kind: manim_3d
+    title: Show 3D evidence
+    duration_s: 90.0
+    speaker: co_author
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: The 3D field matches the test
+    equation: ""
+    manim_scene: scenes/hook_scene.py:EvidenceScene
+    zoom_pip: false
+  - id: s05_cta
+    kind: slide_zoom
+    title: Close with DOI and code
+    duration_s: 65.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Read the DOI and grab the code
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Read the DOI and grab the code
+      body: Read the DOI and grab the code
+      equation: ""
+      gif: ""
+      image: ""

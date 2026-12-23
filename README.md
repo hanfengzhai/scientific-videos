@@ -1,25 +1,67 @@
-# Open platform for video-based education
+# Scientific videos
 
-> Course project for `DESIGN-374A`
+This repo is a lean template for designing, previewing, recording, and assembling scientific videos. Each project lives under `projects/<slug>/` and is driven by `video.yaml`.
 
-## Overall goal
+Picture follows audio. Record or synthesize speech first, then time Manim scenes, slides, and Zoom clips to that timeline.
 
-Make learning complicated physics concept much more appealing.
+## Quick start
 
-## Strategy for generating the video
+On a workstation:
 
-* add subtitles (with user corrections).
-* explanation slides in between for clarity.
-* schematics inserted in the videos.
-* combination of instructor video and AI-generated videos -- ensure correctness.
+```bash
+conda env create -f environment.yml
+conda activate scivid
+pip install -e ".[core,dev]"
+scivid init demo_clip
+scivid lint projects/demo_clip/video.yaml
+scivid studio projects/demo_clip/video.yaml --host 127.0.0.1 --port 8765
+```
 
-## Demonstration -- teaching the concept of yield surface for plastic deformation
+Copy a starter from `templates/` when you want a full beat list.
 
-The target video introduces **yield surfaces** for plastic deformation: what they are, how they are used in plasticity, and two classical criteria—**von Mises** and **Tresca**. It explains the idea of a surface in principal-stress space that separates elastic and plastic response, then shows the corresponding shapes and equations so viewers can compare the two criteria.
+On `mc2`:
 
-| Yield surface (Tresca) | Yield surface (von Mises) | Combined view |
-|:---:|:---:|:---:|
-| <img src="fig/Yield_Tresca.png" width="220" /> | <img src="fig/Yield_vonMises.png" width="220" /> | <img src="fig/YieldSurface_GPT.png" width="220" /> |
+```bash
+conda env create -f environment.yml
+conda activate scivid
+pip install -e ".[core,manim,dev]"
+python scripts/run_tests.py
+PROJECT_YAML=projects/<slug>/video.yaml sbatch slurm/run_pipeline.sbatch
+```
 
-* Results to be uploaded to personal YouTube channel [@hanfengzhai](https://www.youtube.com/@hanfengzhai).
+From a laptop, tunnel to the Studio on `mc2`:
 
+```bash
+ssh -fN -L 8765:127.0.0.1:8765 mc2
+```
+
+Then open `http://127.0.0.1:8765`.
+
+## Build order
+
+1. Lint the beats in `video.yaml`.
+2. Ingest Zoom audio and write `build/timeline.json`.
+3. Build decks for every `slide_zoom` scene.
+4. Build a 480p proxy, then a 1080p or 4K master.
+5. Package YouTube chapters and the description.
+
+Keep one voice kind per scene. A real human take and a cloned take never share a scene.
+
+## Architecture
+
+- `src/scivid/manifest.py` loads `video.yaml` and checks beat word and equation caps.
+- `src/scivid/audio_ingest.py` cleans Zoom audio and writes the cue timeline.
+- `src/scivid/manim_runner.py` renders duration-driven 2D and 3D scenes, with a theme card if Manim is missing.
+- `src/scivid/deck_builder.py` writes equation PNGs, looping GIFs, `presenter.html`, and `slides.pptx`.
+- `src/scivid/assembler.py` times picture to the timeline and joins the master.
+- `src/scivid/packager.py` writes chapters and the YouTube description.
+
+Allowed modes are `solo`, `duo_conversation`, and `team_handoff`. Allowed themes are `slate_3b1b` and `paper_light`.
+
+## Starters and example
+
+- Studio notes: [STUDIO.md](STUDIO.md)
+- Starter templates: [templates/](templates/)
+- Yield surface example: [examples/yield_surface/](examples/yield_surface/)
+
+The yield surface example compares the von Mises cylinder with the Tresca hexagonal prism in a 1:1:1 box in principal stress space. Both surfaces are convex. The hydrostatic axis is the space diagonal, with right-handed axes e1 × e2 = e3.

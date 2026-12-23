@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scivid"
+version = "0.1.0"
+description = "Template toolkit for scientific videos, slides, and Zoom narration."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Hanfeng Zhai" }]
+dependencies = []
+
+[project.optional-dependencies]
+core = ["pyyaml", "python-pptx", "pillow"]
+manim = ["manim"]
+audio-gpu = ["openai-whisper", "faster-whisper", "kokoro-onnx"]
+sim3d = ["pyvista", "matplotlib"]
+dev = ["pytest"]
+
+[project.scripts]
+scivid = "scivid.cli:run_cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]

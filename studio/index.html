@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio</title>
+<style>
+html, body, button, input, select, textarea, label, p, h1, a, div, span {
+  font-family: "Latin Modern Roman", "LM Roman 10", serif;
+  font-size: 18px;
+  font-weight: 400;
+  color: #000000;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #FAF8F5;
+}
+body { padding: 24px; }
+main { max-width: 920px; margin: 0 auto; }
+h1 { margin: 0 0 16px 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px 0; }
+button, input, select, textarea {
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #FAF8F5;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+button { cursor: pointer; }
+button.active { background: #000000; color: #FAF8F5; }
+label { display: block; margin: 10px 0 4px 0; }
+input, select, textarea { width: 100%; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.scene {
+  border: 1px solid #000000;
+  border-radius: 0;
+  padding: 14px;
+  margin: 0 0 12px 0;
+  background: #FAF8F5;
+}
+.badge {
+  display: inline-block;
+  border: 1px solid #000000;
+  border-radius: 0;
+  padding: 2px 8px;
+  margin: 0 0 8px 0;
+}
+.badge.PASS { border-color: #1B7F3A; color: #1B7F3A; }
+.badge.WARN { border-color: #B45309; color: #B45309; }
+.badge.FAIL { border-color: #8C2D19; color: #8C2D19; }
+.hidden { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.progress {
+  border: 1px solid #000000;
+  border-radius: 0;
+  height: 18px;
+  background: #FAF8F5;
+  margin: 12px 0;
+}
+.progress > div { height: 100%; width: 0; background: #1B3A6B; }
+video, img { max-width: 100%; height: auto; border: 1px solid #000000; border-radius: 0; }
+.status { margin: 8px 0 16px 0; }
+@media (max-width: 720px) {
+  .row { grid-template-columns: 1fr; }
+  body { padding: 16px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Studio</h1>
+<div class="bar">
+  <button type="button" id="nav1" class="active">Storyboard</button>
+  <button type="button" id="nav2">Cue cards</button>
+  <button type="button" id="nav3">Preview</button>
+</div>
+<p class="status" id="statusLine">Loading project</p>
+
+<section id="view1">
+  <p>Storyboard and Beat Linter</p>
+  <div class="row">
+    <div>
+      <label for="title">Title</label>
+      <input id="title">
+    </div>
+    <div>
+      <label for="youtube_title">YouTube title</label>
+      <input id="youtube_title">
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="mode">Mode</label>
+      <select id="mode">
+        <option value="solo">solo</option>
+        <option value="duo_conversation">duo_conversation</option>
+        <option value="team_handoff">team_handoff</option>
+      </select>
+    </div>
+    <div>
+      <label for="voice_mode">Voice mode</label>
+      <select id="voice_mode">
+        <option value="solo_human">solo_human</option>
+        <option value="cloned">cloned</option>
+        <option value="duo_conversation">duo_conversation</option>
+        <option value="team_handoff">team_handoff</option>
+      </select>
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="theme">Theme</label>
+      <select id="theme">
+        <option value="slate_3b1b">slate_3b1b</option>
+        <option value="paper_light">paper_light</option>
+      </select>
+    </div>
+    <div>
+      <label for="summary">Summary</label>
+      <input id="summary">
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="doi">DOI</label>
+      <input id="doi">
+    </div>
+    <div>
+      <label for="arxiv">arXiv</label>
+      <input id="arxiv">
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="github">GitHub</label>
+      <input id="github">
+    </div>
+    <div>
+      <label for="web">Web</label>
+      <input id="web">
+    </div>
+  </div>
+  <div class="actions">
+    <button type="button" id="saveBtn">Save video.yaml</button>
+    <button type="button" id="decksBtn">Generate Slides + GIFs</button>
+    <button type="button" id="addBtn">Add scene</button>
+    <button type="button" id="exportBtn">Export video.yaml</button>
+  </div>
+  <div id="offlineBox" class="hidden">
+    <label for="importFile">Import video.yaml</label>
+    <input id="importFile" type="file" accept=".yaml,.yml,text/yaml">
+  </div>
+  <div id="scenes"></div>
+</section>
+
+<section id="view2" class="hidden">
+  <p>Zoom cue cards and take picker</p>
+  <p><a id="cardsLink" href="/prompt-cards" target="_blank">Open fullscreen prompt cards</a></p>
+  <label for="sourcePath">Zoom recording path</label>
+  <input id="sourcePath" placeholder="zoom/screen.mp4">
+  <label for="camPath">Camera path</label>
+  <input id="camPath" placeholder="zoom/cam.mp4">
+  <label for="transcriptPath">Transcript path</label>
+  <input id="transcriptPath" placeholder="zoom/screen.vtt">
+  <div class="actions">
+    <button type="button" id="ingestBtn">Ingest and Slice (RETAKE)</button>
+  </div>
+  <div id="takes"></div>
+</section>
+
+<section id="view3" class="hidden">
+  <p>Proxy preview and master export</p>
+  <div class="progress"><div id="bar"></div></div>
+  <p class="status" id="buildStatus">Build idle</p>
+  <label for="proxyPick">480p scene proxies</label>
+  <select id="proxyPick"></select>
+  <video id="proxyVideo" controls></video>
+  <div class="actions">
+    <button type="button" id="proxyBtn">Build 480p Proxy</button>
+    <button type="button" id="masterBtn">Build 1080p Master</button>
+  </div>
+  <p>Assembled video</p>
+  <video id="masterVideo" controls></video>
+  <div class="actions">
+    <button type="button" id="copyTitle">Copy YouTube title</button>
+    <button type="button" id="copyChapters">Copy 00:00 chapters</button>
+    <button type="button" id="copyDesc">Copy DOI and code description</button>
+  </div>
+  <textarea id="copyBox" rows="10" readonly></textarea>
+</section>
+</main>
+<script type="module">
+const EQ_RE = /(\$[^$]+\$|\\\(|\\\[|\\frac|\\sigma|\\theta)/;
+let online = false;
+let project = {manifest: emptyManifest(), lint: [], timeline: null, status: null, proxies: [], youtube: {}};
+let dirty = false;
+
+function emptyManifest() {
+  return {
+    slug: "untitled", title: "Untitled", mode: "solo", voice_mode: "solo_human",
+    theme: "slate_3b1b", summary: "", youtube_title: "Untitled", fps: 60,
+    width: 1920, height: 1080, lufs: -14, transition_s: 0.35, burn_subtitles: false,
+    links: {doi: "", arxiv: "", github: "", web: ""},
+    scenes: [emptyScene("s01")]};
+}
+
+function emptyScene(id) {
+  return {
+    id, kind: "slide_zoom", title: "New beat", duration_s: 8, speaker: "host",
+    voice_kind: "human", voice_sources: ["human"], beat_kind: "standard",
+    on_screen: "New beat", equation: "", manim_scene: "", zoom_pip: false,
+    slide: {title: "New beat", body: "New beat", equation: "", gif: "", image: ""}};
+}
+
+function speakerLabel(speaker) {
+  if (speaker === "co_author") return "Co-author";
+  if (speaker === "ai" || speaker === "ai_host") return "AI";
+  return "Host";
+}
+
+function wordCount(text) {
+  return String(text || "").trim().split(/\s+/).filter(Boolean).length;
+}
+
+function equationCount(scene) {
+  let count = 0;
+  const eq = String(scene.equation || "").trim();
+  const slideEq = String((scene.slide && scene.slide.equation) || "").trim();
+  if (eq) count += 1;
+  if (slideEq && slideEq !== eq) count += 1;
+  const blobs = [scene.equation, scene.slide && scene.slide.equation, scene.on_screen, scene.slide && scene.slide.body];
+  for (const blob of blobs) {
+    if (blob && EQ_RE.test(blob) && !eq && !slideEq) {
+      count += 1;
+      break;
+    }
+  }
+  return count;
+}
+
+function lintScene(scene) {
+  const text = scene.on_screen || scene.title || "";
+  const n = wordCount(text);
+  const hard = scene.beat_kind === "worked_example" ? 24 : 16;
+  const issues = [];
+  if (n > hard) issues.push({level: "FAIL", message: n + " words exceeds hard cap " + hard});
+  else if (n > 12) issues.push({level: "WARN", message: n + " words exceeds soft cap 12"});
+  const nEq = equationCount(scene);
+  if (nEq > 1) issues.push({level: "FAIL", message: nEq + " equations exceeds hard cap 1"});
+  const sources = new Set([...(scene.voice_sources || []), scene.voice_kind]);
+  if (sources.has("human") && sources.has("cloned")) {
+    issues.push({level: "FAIL", message: "real and cloned voice mixed in one scene"});
+  }
+  if (scene.kind === "slide_zoom" && !(scene.slide && scene.slide.title) && !scene.on_screen) {
+    issues.push({level: "WARN", message: "slide beat has no title or on-screen line"});
+  }
+  if (!issues.length) return {level: "PASS", message: "beat is within limits"};
+  if (issues.some((item) => item.level === "FAIL")) return issues.find((item) => item.level === "FAIL");
+  return issues[0];
+}
+
+function stamp(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+  if (hours) return hours + ":" + mm + ":" + ss;
+  return mm + ":" + ss;
+}
+
+function chaptersText(manifest) {
+  let cursor = 0;
+  return (manifest.scenes || []).map((scene) => {
+    const line = stamp(cursor) + " " + (scene.title || scene.on_screen || scene.id);
+    cursor += Number(scene.duration_s || 0);
+    return line;
+  }).join("\n");
+}
+
+function descriptionText(manifest) {
+  const title = manifest.youtube_title || manifest.title || "";
+  const summary = String(manifest.summary || "").trim() || title;
+  const lines = [title, "", summary, "", "Chapters", chaptersText(manifest)];
+  const links = manifest.links || {};
+  const linkLines = [];
+  if (links.doi) linkLines.push("DOI: " + links.doi);
+  if (links.arxiv) linkLines.push("arXiv: " + links.arxiv);
+  if (links.github) linkLines.push("Code: " + links.github);
+  if (links.web) linkLines.push("Web: " + links.web);
+  if (linkLines.length) {
+    lines.push("", "Links");
+    linkLines.forEach((row) => lines.push(row));
+  }
+  if (links.github) lines.push("", "Code and notes: " + links.github);
+  lines.push("");
+  return lines.join("\n");
+}
+
+function coerce(value) {
+  const text = String(value).trim();
+  if (text === "true") return true;
+  if (text === "false") return false;
+  if (text === "null" || text === "~") return "";
+  if ((text.startsWith("\"") && text.endsWith("\"")) || (text.startsWith("'") && text.endsWith("'"))) {
+    return text.slice(1, -1);
+  }
+  if (text.startsWith("[") && text.endsWith("]")) {
+    const inner = text.slice(1, -1).trim();
+    if (!inner) return [];
+    return inner.split(",").map((part) => coerce(part.trim()));
+  }
+  if (text !== "" && !Number.isNaN(Number(text)) && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+  return text;
+}
+
+function splitKey(text) {
+  const idx = text.indexOf(":");
+  if (idx < 0) return [text, ""];
+  return [text.slice(0, idx).trim(), text.slice(idx + 1).trim()];
+}
+
+function parseYaml(src) {
+  const lines = [];
+  String(src || "").split(/\r?\n/).forEach((raw) => {
+    if (!raw.trim() || raw.trim().startsWith("#")) return;
+    const indent = raw.match(/^ */)[0].length;
+    lines.push({indent, text: raw.trim()});
+  });
+  let idx = 0;
+  function peek() { return lines[idx]; }
+  function parseBlock(minIndent) {
+    if (!peek() || peek().indent < minIndent) return {};
+    if (peek().text.startsWith("- ")) {
+      const arr = [];
+      while (peek() && peek().indent >= minIndent && peek().text.startsWith("- ")) {
+        const line = lines[idx++];
+        const rest = line.text.slice(2);
+        if (rest.includes(":")) {
+          const obj = {};
+          const [key, value] = splitKey(rest);
+          obj[key] = value === "" ? parseBlock(line.indent + 2) : coerce(value);
+          while (peek() && peek().indent > line.indent && !peek().text.startsWith("- ")) {
+            const row = lines[idx++];
+            const [childKey, childVal] = splitKey(row.text);
+            obj[childKey] = childVal === "" ? parseBlock(row.indent + 2) : coerce(childVal);
+          }
+          arr.push(obj);
+        } else {
+          arr.push(coerce(rest));
+        }
+      }
+      return arr;
+    }
+    const obj = {};
+    while (peek() && peek().indent >= minIndent && !peek().text.startsWith("- ")) {
+      const row = lines[idx++];
+      const [key, value] = splitKey(row.text);
+      obj[key] = value === "" ? parseBlock(row.indent + 2) : coerce(value);
+    }
+    return obj;
+  }
+  return parseBlock(0);
+}
+
+function yamlScalar(value) {
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") return String(value);
+  const text = String(value ?? "");
+  if (text === "" || /[:#\[\]{}]|^\s|\s$/.test(text)) return JSON.stringify(text);
+  return text;
+}
+
+function dumpYaml(value, indent) {
+  const pad = " ".repeat(indent);
+  if (Array.isArray(value)) {
+    if (!value.length) return pad + "[]\n";
+    return value.map((item) => {
+      if (item && typeof item === "object" && !Array.isArray(item)) {
+        const keys = Object.keys(item);
+        if (!keys.length) return pad + "- {}\n";
+        const first = keys[0];
+        let out = pad + "- " + first + ":";
+        if (item[first] && typeof item[first] === "object") out += "\n" + dumpYaml(item[first], indent + 4);
+        else out += " " + yamlScalar(item[first]) + "\n";
+        keys.slice(1).forEach((key) => {
+          out += pad + "  " + key + ":";
+          if (item[key] && typeof item[key] === "object") out += "\n" + dumpYaml(item[key], indent + 4);
+          else out += " " + yamlScalar(item[key]) + "\n";
+        });
+        return out;
+      }
+      return pad + "- " + yamlScalar(item) + "\n";
+    }).join("");
+  }
+  if (value && typeof value === "object") {
+    return Object.keys(value).map((key) => {
+      const child = value[key];
+      if (child && typeof child === "object") return pad + key + ":\n" + dumpYaml(child, indent + 2);
+      return pad + key + ": " + yamlScalar(child) + "\n";
+    }).join("");
+  }
+  return pad + yamlScalar(value) + "\n";
+}
+
+function setStatus(text) {
+  document.getElementById("statusLine").textContent = text;
+}
+
+function showView(n) {
+  [1, 2, 3].forEach((i) => {
+    const view = document.getElementById("view" + i);
+    const nav = document.getElementById("nav" + i);
+    if (i === n) {
+      view.classList.remove("hidden");
+      nav.classList.add("active");
+    } else {
+      view.classList.add("hidden");
+      nav.classList.remove("active");
+    }
+  });
+}
+
+function readMeta() {
+  const m = project.manifest;
+  m.title = document.getElementById("title").value;
+  m.youtube_title = document.getElementById("youtube_title").value;
+  m.mode = document.getElementById("mode").value;
+  m.voice_mode = document.getElementById("voice_mode").value;
+  m.theme = document.getElementById("theme").value;
+  m.summary = document.getElementById("summary").value;
+  m.links = m.links || {};
+  m.links.doi = document.getElementById("doi").value;
+  m.links.arxiv = document.getElementById("arxiv").value;
+  m.links.github = document.getElementById("github").value;
+  m.links.web = document.getElementById("web").value;
+  dirty = true;
+}
+
+function fillMeta() {
+  const m = project.manifest || emptyManifest();
+  document.getElementById("title").value = m.title || "";
+  document.getElementById("youtube_title").value = m.youtube_title || m.title || "";
+  document.getElementById("mode").value = m.mode || "solo";
+  document.getElementById("voice_mode").value = m.voice_mode || "solo_human";
+  document.getElementById("theme").value = m.theme || "slate_3b1b";
+  document.getElementById("summary").value = m.summary || "";
+  const links = m.links || {};
+  document.getElementById("doi").value = links.doi || "";
+  document.getElementById("arxiv").value = links.arxiv || "";
+  document.getElementById("github").value = links.github || "";
+  document.getElementById("web").value = links.web || "";
+}
+
+function sceneField(scene, key, value) {
+  scene[key] = value;
+  dirty = true;
+  drawScenes();
+}
+
+function drawScenes() {
+  const root = document.getElementById("scenes");
+  root.innerHTML = "";
+  (project.manifest.scenes || []).forEach((scene, index) => {
+    const lint = lintScene(scene);
+    const card = document.createElement("div");
+    card.className = "scene";
+    card.innerHTML = `
+      <span class="badge ${lint.level}">${lint.level}</span>
+      <p>${scene.id}</p>
+      <label>On-screen line</label>
+      <input data-k="on_screen" value="">
+      <label>Title</label>
+      <input data-k="title" value="">
+      <label>Equation</label>
+      <input data-k="equation" value="">
+      <div class="row">
+        <div>
+          <label>Speaker</label>
+          <select data-k="speaker">
+            <option value="host">Host</option>
+            <option value="co_author">Co-author</option>
+            <option value="ai">AI</option>
+            <option value="human_zoom">Host</option>
+            <option value="ai_host">AI</option>
+          </select>
+        </div>
+        <div>
+          <label>Kind</label>
+          <select data-k="kind">
+            <option value="manim_2d">manim_2d</option>
+            <option value="manim_3d">manim_3d</option>
+            <option value="slide_zoom">slide_zoom</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Voice</label>
+          <select data-k="voice_kind">
+            <option value="human">human</option>
+            <option value="cloned">cloned</option>
+            <option value="silent">silent</option>
+          </select>
+        </div>
+        <div>
+          <label>Beat</label>
+          <select data-k="beat_kind">
+            <option value="standard">standard</option>
+            <option value="worked_example">worked_example</option>
+          </select>
+        </div>
+      </div>
+      <label>Duration [s]</label>
+      <input data-k="duration_s" type="number" step="0.1" min="0.1">
+      <div class="actions">
+        <button type="button" data-move="-1">Up</button>
+        <button type="button" data-move="1">Down</button>
+        <button type="button" data-remove="1">Remove</button>
+      </div>`;
+    card.querySelector('[data-k="on_screen"]').value = scene.on_screen || "";
+    card.querySelector('[data-k="title"]').value = scene.title || "";
+    card.querySelector('[data-k="equation"]').value = scene.equation || "";
+    card.querySelector('[data-k="speaker"]').value = scene.speaker || "host";
+    card.querySelector('[data-k="kind"]').value = scene.kind || "slide_zoom";
+    card.querySelector('[data-k="voice_kind"]').value = scene.voice_kind || "human";
+    card.querySelector('[data-k="beat_kind"]').value = scene.beat_kind || "standard";
+    card.querySelector('[data-k="duration_s"]').value = scene.duration_s || 8;
+    card.querySelectorAll("[data-k]").forEach((node) => {
+      node.addEventListener("change", () => {
+        let value = node.value;
+        if (node.dataset.k === "duration_s") value = Number(value);
+        scene[node.dataset.k] = value;
+        if (node.dataset.k === "voice_kind") scene.voice_sources = [value];
+        if (node.dataset.k === "on_screen") {
+          scene.slide = scene.slide || {};
+          scene.slide.body = value;
+          scene.slide.title = scene.slide.title || value;
+        }
+        dirty = true;
+        drawScenes();
+      });
+    });
+    card.querySelector('[data-move="-1"]').addEventListener("click", () => moveScene(index, -1));
+    card.querySelector('[data-move="1"]').addEventListener("click", () => moveScene(index, 1));
+    card.querySelector("[data-remove]").addEventListener("click", () => removeScene(index));
+    root.appendChild(card);
+  });
+}
+
+function moveScene(index, delta) {
+  const scenes = project.manifest.scenes;
+  const next = index + delta;
+  if (next < 0 || next >= scenes.length) return;
+  const tmp = scenes[index];
+  scenes[index] = scenes[next];
+  scenes[next] = tmp;
+  dirty = true;
+  drawScenes();
+}
+
+function removeScene(index) {
+  if ((project.manifest.scenes || []).length <= 1) return;
+  project.manifest.scenes.splice(index, 1);
+  dirty = true;
+  drawScenes();
+}
+
+function drawTakes() {
+  const root = document.getElementById("takes");
+  root.innerHTML = "";
+  const cues = (project.timeline && project.timeline.cues) || [];
+  (project.manifest.scenes || []).forEach((scene) => {
+    const cue = cues.find((row) => row.cue_id === scene.id) || {};
+    const card = document.createElement("div");
+    card.className = "scene";
+    const duration = cue.duration_s != null ? Number(cue.duration_s).toFixed(2) : "n/a";
+    card.innerHTML = `
+      <p>${scene.id}, ${speakerLabel(scene.speaker)}</p>
+      <p>Measured audio duration [s]: ${duration}</p>
+      <label>Winning take</label>
+      <select>
+        <option value="take_1">take_1</option>
+        <option value="take_2">take_2</option>
+        <option value="take_3">take_3</option>
+      </select>
+      <div class="actions"><button type="button">Keep this take</button></div>`;
+    const select = card.querySelector("select");
+    select.value = cue.retake_selected || "take_1";
+    card.querySelector("button").addEventListener("click", () => keepTake(scene.id, select.value));
+    root.appendChild(card);
+  });
+}
+
+function drawProxies() {
+  const select = document.getElementById("proxyPick");
+  const current = select.value;
+  select.innerHTML = "";
+  (project.proxies || []).forEach((rel) => {
+    const option = document.createElement("option");
+    option.value = rel;
+    option.textContent = rel;
+    select.appendChild(option);
+  });
+  if (current) select.value = current;
+  const chosen = select.value || (project.proxies || [])[0];
+  if (chosen) {
+    document.getElementById("proxyVideo").src = "/media/" + chosen;
+  }
+  const master = (project.proxies || []).find((rel) => rel.endsWith("_master.mp4") || rel.endsWith("_uhd.mp4"));
+  const assembled = master || (project.proxies || []).find((rel) => rel.endsWith("_proxy.mp4"));
+  if (assembled) document.getElementById("masterVideo").src = "/media/" + assembled;
+  const status = project.status || {};
+  const progress = Math.max(0, Math.min(1, Number(status.progress || 0)));
+  document.getElementById("bar").style.width = (progress * 100).toFixed(1) + "%";
+  document.getElementById("buildStatus").textContent = (status.state || "idle") + ", " + (status.message || "");
+  document.getElementById("copyBox").value = descriptionText(project.manifest);
+}
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+async function loadProject() {
+  try {
+    const data = await api("/api/project");
+    online = true;
+    project = data;
+    project.manifest = data.manifest;
+    document.getElementById("offlineBox").classList.add("hidden");
+    setStatus("Server connected");
+  } catch (err) {
+    online = false;
+    document.getElementById("offlineBox").classList.remove("hidden");
+    setStatus("Offline file editor");
+  }
+  fillMeta();
+  drawScenes();
+  drawTakes();
+  drawProxies();
+}
+
+async function saveProject() {
+  readMeta();
+  if (!online) {
+    downloadYaml();
+    setStatus("Exported video.yaml");
+    return;
+  }
+  const data = await api("/api/project", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(project.manifest)});
+  project.lint = data.lint || [];
+  dirty = false;
+  setStatus(data.lint_ok ? "Saved video.yaml" : "Saved with beat warnings");
+  await loadProject();
+}
+
+function downloadYaml() {
+  readMeta();
+  const blob = new Blob([dumpYaml(project.manifest, 0)], {type: "text/yaml"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "video.yaml";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function keepTake(cueId, takeName) {
+  if (!online) {
+    setStatus("Take picker needs the Studio server");
+    return;
+  }
+  await api("/api/action/select-take", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({cue_id: cueId, take_name: takeName})});
+  await loadProject();
+}
+
+async function runAction(path, body) {
+  if (!online) {
+    setStatus("This action needs the Studio server");
+    return;
+  }
+  await saveProject();
+  const data = await api(path, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body || {})});
+  setStatus("Action finished");
+  await loadProject();
+  return data;
+}
+
+async function copyText(text) {
+  document.getElementById("copyBox").value = text;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+  } else {
+    document.getElementById("copyBox").select();
+    document.execCommand("copy");
+  }
+  setStatus("Copied");
+}
+
+document.getElementById("nav1").addEventListener("click", () => showView(1));
+document.getElementById("nav2").addEventListener("click", () => showView(2));
+document.getElementById("nav3").addEventListener("click", () => showView(3));
+["title", "youtube_title", "mode", "voice_mode", "theme", "summary", "doi", "arxiv", "github", "web"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", readMeta);
+});
+document.getElementById("saveBtn").addEventListener("click", () => saveProject().catch((err) => setStatus(err.message)));
+document.getElementById("exportBtn").addEventListener("click", downloadYaml);
+document.getElementById("addBtn").addEventListener("click", () => {
+  const n = (project.manifest.scenes || []).length + 1;
+  project.manifest.scenes.push(emptyScene("s" + String(n).padStart(2, "0")));
+  dirty = true;
+  drawScenes();
+});
+document.getElementById("decksBtn").addEventListener("click", () => runAction("/api/action/decks").catch((err) => setStatus(err.message)));
+document.getElementById("ingestBtn").addEventListener("click", () => runAction("/api/action/ingest", {
+  source: document.getElementById("sourcePath").value,
+  cam: document.getElementById("camPath").value,
+  transcript: document.getElementById("transcriptPath").value
+}).catch((err) => setStatus(err.message)));
+document.getElementById("proxyBtn").addEventListener("click", () => runAction("/api/action/build", {profile: "proxy"}).catch((err) => setStatus(err.message)));
+document.getElementById("masterBtn").addEventListener("click", () => runAction("/api/action/build", {profile: "master"}).catch((err) => setStatus(err.message)));
+document.getElementById("proxyPick").addEventListener("change", drawProxies);
+document.getElementById("copyTitle").addEventListener("click", () => copyText(project.manifest.youtube_title || project.manifest.title || ""));
+document.getElementById("copyChapters").addEventListener("click", () => copyText(chaptersText(project.manifest)));
+document.getElementById("copyDesc").addEventListener("click", () => copyText(descriptionText(project.manifest)));
+document.getElementById("importFile").addEventListener("change", async (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  project.manifest = parseYaml(text);
+  if (!project.manifest.scenes) project.manifest.scenes = [];
+  fillMeta();
+  drawScenes();
+  drawTakes();
+  drawProxies();
+  setStatus("Imported video.yaml");
+});
+
+try {
+  const events = new EventSource("/api/events");
+  events.onmessage = (event) => {
+    try {
+      project.status = JSON.parse(event.data);
+      drawProxies();
+    } catch (err) {}
+  };
+} catch (err) {}
+
+loadProject();
+</script>
+</body>
+</html>

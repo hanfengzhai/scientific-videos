@@ -1,0 +1,181 @@
+from pathlib import Path
+import json, shutil, subprocess
+import pytest
+
+from scivid.audio_ingest import Timeline, ZoomIngestor
+from scivid.manim_runner import SCALE_MAX, SCALE_MIN, TimelineHelper
+from scivid.manifest import ManifestLoader
+from scivid.normalizer import AUDIO_RATE, ClipNormalizer
+from scivid.themes import load_theme
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FFMPEG = shutil.which("ffmpeg")
+FFPROBE = shutil.which("ffprobe")
+needs_ffmpeg = pytest.mark.skipif(
+    not FFMPEG or not FFPROBE, reason="ffmpeg is required for clip tests")
+
+
+def _run(cmd):
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise AssertionError(result.stderr[-2000:] or "ffmpeg failed")
+    return result
+
+
+def _silent_clip(path, width=640, height=360, fps=24, duration=1.0):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _run([
+        FFMPEG, "-y", "-f", "lavfi",
+        "-i", f"color=c=black:s={width}x{height}:r={fps}:d={duration:.2f}",
+        "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)])
+    return path
+
+
+def _tone_clip(path, width=640, height=360, fps=25, duration=1.0, color="blue"):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _run([
+        FFMPEG, "-y",
+        "-f", "lavfi", "-i", f"color=c={color}:s={width}x{height}:r={fps}:d={duration:.2f}",
+        "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=44100:duration={duration:.2f}",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path)])
+    return path
+
+
+def _copy_example(tmp_path):
+    src = ROOT / "examples" / "yield_surface"
+    dest = tmp_path / "yield_surface"
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("build", "*.mp4"))
+    return dest / "video.yaml"
+
+
+@needs_ffmpeg
+def test_inject_silence_adds_48khz_stereo(tmp_path):
+    src = _silent_clip(tmp_path / "silent.mp4")
+    dst = tmp_path / "with_silence.mp4"
+    normalizer = ClipNormalizer(width=640, height=360, fps=60)
+    info = normalizer.probe(src)
+    assert info["has_audio"] is False
+    normalizer.inject_silence(src, dst)
+    out = normalizer.probe(dst)
+    assert out["has_audio"] is True
+    assert out["sample_rate"] == AUDIO_RATE
+    assert out["channels"] == 2
+
+
+@needs_ffmpeg
+def test_normalize_enforces_60fps_even_yuv420p(tmp_path):
+    src = _tone_clip(tmp_path / "mismatch.mp4", width=640, height=360, fps=25)
+    dst = tmp_path / "normalized.mp4"
+    normalizer = ClipNormalizer(width=854, height=480, fps=60)
+    normalizer.normalize(src, dst)
+    info = normalizer.probe(dst)
+    assert info["width"] == 854
+    assert info["height"] == 480
+    assert info["width"] % 2 == 0 and info["height"] % 2 == 0
+    assert abs(info["fps"] - 60.0) < 0.05
+    assert info["pix_fmt"] == "yuv420p"
+    assert info["sample_rate"] == AUDIO_RATE
+
+
+@needs_ffmpeg
+def test_pip_filter_has_no_white_drawbox_and_uses_22_percent():
+    normalizer = ClipNormalizer(width=1920, height=1080, fps=60)
+    theme = load_theme("slate_3b1b")
+    assert theme.zoom_pip_width == 0.22
+    filt = normalizer.pip_filter(theme)
+    assert "drawbox" not in filt
+    assert "white" not in filt.lower()
+    pip_w = int(1920 * 0.22)
+    if pip_w % 2:
+        pip_w -= 1
+    assert f"scale={pip_w}:" in filt
+
+
+@needs_ffmpeg
+def test_normalize_silent_clip_handles_neg_inf_loudness(tmp_path):
+    src = tmp_path / "silent_only.mp4"
+    subprocess.run(
+        ["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x11151C:s=320x180:r=24:d=1.0",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(src)],
+        check=True, capture_output=True)
+    dst = tmp_path / "norm_silent.mp4"
+    normalizer = ClipNormalizer(width=640, height=360, fps=30)
+    normalizer.normalize(src, dst)
+    info = normalizer.probe(dst)
+    assert info["has_audio"] is True
+    assert info["sample_rate"] == 48000
+    assert info["width"] == 640 and info["height"] == 360
+    assert info["pix_fmt"] == "yuv420p"
+
+
+@needs_ffmpeg
+def test_composite_pip_writes_even_yuv420p(tmp_path):
+    base = _tone_clip(tmp_path / "base.mp4", width=640, height=360, fps=30, color="black")
+    cam = _tone_clip(tmp_path / "cam.mp4", width=320, height=180, fps=30, color="red")
+    dst = tmp_path / "pip.mp4"
+    normalizer = ClipNormalizer(width=640, height=360, fps=60)
+    normalizer.composite_pip(base, cam, dst, load_theme("paper_light"))
+    info = normalizer.probe(dst)
+    assert info["width"] == 640 and info["height"] == 360
+    assert info["pix_fmt"] == "yuv420p"
+    assert abs(info["fps"] - 60.0) < 0.05
+
+
+@needs_ffmpeg
+def test_zoom_ingestor_retake_selects_take_2(tmp_path):
+    yaml_path = _copy_example(tmp_path)
+    manifest = ManifestLoader(yaml_path).load()
+    source = _tone_clip(
+        yaml_path.parent / "zoom" / "screen.mp4",
+        width=640, height=360, fps=30, duration=8.0)
+    transcript = yaml_path.parent / "zoom" / "screen.vtt"
+    transcript.write_text(
+        "WEBVTT\n\n"
+        "00:00:00.000 --> 00:00:01.200\n"
+        "Plastic flow stays after unload\n\n"
+        "00:00:01.200 --> 00:00:02.000\n"
+        "RETAKE s01_plastic\n\n"
+        "00:00:02.000 --> 00:00:03.200\n"
+        "Plastic flow stays after unload\n\n"
+        "00:00:03.200 --> 00:00:04.400\n"
+        "A yield surface splits the stresses\n\n"
+        "00:00:04.400 --> 00:00:05.400\n"
+        "von Mises uses distortional energy\n\n"
+        "00:00:05.400 --> 00:00:06.400\n"
+        "Tresca uses the largest shear\n\n"
+        "00:00:06.400 --> 00:00:07.200\n"
+        "Cylinder versus hexagon in 3D\n\n"
+        "00:00:07.200 --> 00:00:08.000\n"
+        "Pick the surface that fits the metal\n",
+        encoding="utf-8")
+    timeline = ZoomIngestor(manifest, source, transcript=transcript, fps=60).ingest()
+    cue = timeline.cue("s01_plastic")
+    assert cue.retake_selected == "take_2"
+    assert cue.duration > 0.0
+    saved = Timeline.load(yaml_path.parent / "build" / "timeline.json")
+    assert saved.cue("s01_plastic").retake_selected == "take_2"
+    payload = json.loads((yaml_path.parent / "build" / "timeline.json").read_text(encoding="utf-8"))
+    row = payload["cues"][0]
+    for key in ("cue_id", "duration_s", "start_s", "end_s", "speaker", "clip_path", "retake_selected"):
+        assert key in row
+
+
+def test_timeline_helper_clamps_scale_to_range(tmp_path):
+    path = tmp_path / "timeline.json"
+    path.write_text(json.dumps({"cues": [{
+        "cue_id": "s01", "duration_s": 2.0, "start_s": 0.0, "end_s": 2.0,
+        "speaker": "host", "clip_path": "clip.mp4", "retake_selected": "take_1"}]}),
+        encoding="utf-8")
+    helper = TimelineHelper(path, default_s=8.0)
+    duration = helper.cue_duration("s01")
+    assert duration == 2.0
+    short = helper.scaled_run_time(2.0, duration)
+    assert short / 2.0 == pytest.approx(SCALE_MIN)
+    long = helper.scaled_run_time(2.0, 40.0)
+    assert long / 2.0 == pytest.approx(SCALE_MAX)
+    mid = helper.scaled_run_time(2.0, 8.0)
+    scale = mid / 2.0
+    assert SCALE_MIN <= scale <= SCALE_MAX

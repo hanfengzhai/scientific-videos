@@ -1,0 +1,115 @@
+slug: yield_surface
+title: von Mises cylinder and Tresca hexagon
+mode: solo
+voice_mode: solo_human
+theme: slate_3b1b
+summary: A short lesson on plastic yield surfaces, comparing the von Mises cylinder with the Tresca hexagonal prism in principal stress space.
+youtube_title: von Mises cylinder and Tresca hexagon
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.35
+burn_subtitles: false
+links:
+  doi: ""
+  arxiv: ""
+  github: ""
+  web: ""
+scenes:
+  - id: s01_plastic
+    kind: slide_zoom
+    title: Plastic flow stays after unload
+    duration_s: 25.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Plastic flow stays after unload
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Plastic flow stays after unload
+      body: Plastic flow stays after unload
+      equation: ""
+      gif: ""
+      image: assets/PlasticStressStrain.png
+  - id: s02_surface
+    kind: manim_2d
+    title: A yield surface splits the stresses
+    duration_s: 30.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: A yield surface splits the stresses
+    equation: ""
+    manim_scene: scenes/yield_surface_scene.py:YieldIdeaScene
+    zoom_pip: false
+  - id: s03_vonmises
+    kind: slide_zoom
+    title: von Mises distortional energy
+    duration_s: 35.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: von Mises uses distortional energy
+    equation: \sqrt{\frac{1}{2}[(\sigma_1-\sigma_2)^2+(\sigma_2-\sigma_3)^2+(\sigma_3-\sigma_1)^2]}=\sigma_Y
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: von Mises uses distortional energy
+      body: von Mises 1913
+      equation: \sqrt{\frac{1}{2}[(\sigma_1-\sigma_2)^2+(\sigma_2-\sigma_3)^2+(\sigma_3-\sigma_1)^2]}=\sigma_Y
+      gif: ""
+      image: assets/Yield_vonMises.png
+  - id: s04_tresca
+    kind: slide_zoom
+    title: Tresca largest shear
+    duration_s: 35.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Tresca uses the largest shear
+    equation: \max(|\sigma_1-\sigma_2|,|\sigma_2-\sigma_3|,|\sigma_3-\sigma_1|)=\sigma_Y
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Tresca uses the largest shear
+      body: Tresca 1864
+      equation: \max(|\sigma_1-\sigma_2|,|\sigma_2-\sigma_3|,|\sigma_3-\sigma_1|)=\sigma_Y
+      gif: ""
+      image: assets/Yield_Tresca.png
+  - id: s05_compare
+    kind: manim_3d
+    title: Cylinder versus hexagon
+    duration_s: 50.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Cylinder versus hexagon in 3D
+    equation: ""
+    manim_scene: scenes/yield_surface_scene.py:YieldCompareScene
+    zoom_pip: false
+  - id: s06_recap
+    kind: slide_zoom
+    title: Pick the matching surface
+    duration_s: 25.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Pick the surface that fits the metal
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Pick the surface that fits the metal
+      body: Pick the surface that fits the metal
+      equation: ""
+      gif: ""
+      image: ""

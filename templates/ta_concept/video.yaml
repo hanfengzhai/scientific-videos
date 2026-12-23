@@ -1,0 +1,145 @@
+slug: ta_concept
+title: Why a boundary walk flips the sign
+mode: solo
+voice_mode: solo_human
+theme: paper_light
+summary: An eight minute teaching beat that opens on a puzzle, builds intuition, shows 3D geometry, works one example, then recaps.
+youtube_title: Why a boundary walk flips the sign
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.35
+burn_subtitles: false
+links:
+  doi: ""
+  arxiv: ""
+  github: ""
+  web: ""
+scenes:
+  - id: s01_hook
+    kind: manim_2d
+    title: Pose the puzzle
+    duration_s: 20.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Why does this integral flip sign
+    equation: ""
+    manim_scene: scenes/concept_scene.py:PuzzleScene
+    zoom_pip: false
+  - id: s02_intuition
+    kind: manim_2d
+    title: Build the intuition
+    duration_s: 80.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: The sign follows the boundary walk
+    equation: ""
+    manim_scene: scenes/concept_scene.py:IntuitionScene
+    zoom_pip: false
+  - id: s03_geometry
+    kind: manim_3d
+    title: Show the cube geometry
+    duration_s: 100.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: The surface sits in a cube
+    equation: ""
+    manim_scene: scenes/concept_scene.py:GeometryScene
+    zoom_pip: false
+  - id: s04_worked
+    kind: slide_zoom
+    title: Work one boundary example
+    duration_s: 140.0
+    speaker: human_zoom
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: worked_example
+    on_screen: Walk the boundary and add the pieces
+    equation: \oint_{\partial\Omega} \mathbf{F}\cdot d\mathbf{r}
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Walk the boundary and add the pieces
+      body: Walk the boundary and add the pieces
+      equation: \oint_{\partial\Omega} \mathbf{F}\cdot d\mathbf{r}
+      gif: ""
+      image: ""
+  - id: s05_recap_a
+    kind: slide_zoom
+    title: Recap the sign
+    duration_s: 40.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: The boundary walk sets the sign
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: The boundary walk sets the sign
+      body: The boundary walk sets the sign
+      equation: ""
+      gif: ""
+      image: ""
+  - id: s06_recap_b
+    kind: slide_zoom
+    title: Recap the canceling pieces
+    duration_s: 40.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Interior pieces cancel in pairs
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Interior pieces cancel in pairs
+      body: Interior pieces cancel in pairs
+      equation: ""
+      gif: ""
+      image: ""
+  - id: s07_recap_c
+    kind: slide_zoom
+    title: Recap the leftover flux
+    duration_s: 30.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: The leftover is the flux
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: The leftover is the flux
+      body: The leftover is the flux
+      equation: ""
+      gif: ""
+      image: ""
+  - id: s08_notes
+    kind: slide_zoom
+    title: Point to the notes
+    duration_s: 30.0
+    speaker: host
+    voice_kind: human
+    voice_sources: [human]
+    beat_kind: standard
+    on_screen: Open the notes and try one more
+    equation: ""
+    manim_scene: ""
+    zoom_pip: true
+    slide:
+      title: Open the notes and try one more
+      body: Open the notes and try one more
+      equation: ""
+      gif: ""
+      image: ""

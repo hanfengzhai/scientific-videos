@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt cards</title>
+<style>
+html, body, button, input, p, h1, span, div {
+  font-family: "Latin Modern Roman", "LM Roman 10", serif;
+  font-size: 28px;
+  font-weight: 400;
+  color: #000000;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #FAF8F5;
+}
+body {
+  box-sizing: border-box;
+  padding: 6vh 7vw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3vh;
+}
+.badge {
+  display: inline-block;
+  border: 1px solid #000000;
+  border-radius: 0;
+  padding: 4px 10px;
+}
+img, video {
+  max-width: 72vw;
+  max-height: 42vh;
+  width: auto;
+  height: auto;
+  border: 1px solid #000000;
+  border-radius: 0;
+}
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<p id="cueId">H1</p>
+<p><span class="badge" id="speaker">Host</span></p>
+<h1 id="line">Open the project</h1>
+<p id="eq"></p>
+<div id="media"></div>
+<p>Say RETAKE <span id="retakeId">s01</span> if you want a do-over</p>
+<p id="hint">Space or arrows to step</p>
+<input id="importFile" class="hidden" type="file" accept=".yaml,.yml,text/yaml">
+<script type="module">
+let scenes = [];
+let index = 0;
+let online = false;
+
+function speakerLabel(speaker) {
+  if (speaker === "co_author") return "Co-author";
+  if (speaker === "ai" || speaker === "ai_host") return "AI";
+  return "Host";
+}
+
+function coerce(value) {
+  const text = String(value).trim();
+  if (text === "true") return true;
+  if (text === "false") return false;
+  if ((text.startsWith("\"") && text.endsWith("\"")) || (text.startsWith("'") && text.endsWith("'"))) {
+    return text.slice(1, -1);
+  }
+  if (text !== "" && !Number.isNaN(Number(text)) && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+  return text;
+}
+
+function splitKey(text) {
+  const idx = text.indexOf(":");
+  if (idx < 0) return [text, ""];
+  return [text.slice(0, idx).trim(), text.slice(idx + 1).trim()];
+}
+
+function parseYaml(src) {
+  const lines = [];
+  String(src || "").split(/\r?\n/).forEach((raw) => {
+    if (!raw.trim() || raw.trim().startsWith("#")) return;
+    const indent = raw.match(/^ */)[0].length;
+    lines.push({indent, text: raw.trim()});
+  });
+  let idx = 0;
+  function peek() { return lines[idx]; }
+  function parseBlock(minIndent) {
+    if (!peek() || peek().indent < minIndent) return {};
+    if (peek().text.startsWith("- ")) {
+      const arr = [];
+      while (peek() && peek().indent >= minIndent && peek().text.startsWith("- ")) {
+        const line = lines[idx++];
+        const rest = line.text.slice(2);
+        if (rest.includes(":")) {
+          const obj = {};
+          const [key, value] = splitKey(rest);
+          obj[key] = value === "" ? parseBlock(line.indent + 2) : coerce(value);
+          while (peek() && peek().indent > line.indent && !peek().text.startsWith("- ")) {
+            const row = lines[idx++];
+            const [childKey, childVal] = splitKey(row.text);
+            obj[childKey] = childVal === "" ? parseBlock(row.indent + 2) : coerce(childVal);
+          }
+          arr.push(obj);
+        } else {
+          arr.push(coerce(rest));
+        }
+      }
+      return arr;
+    }
+    const obj = {};
+    while (peek() && peek().indent >= minIndent && !peek().text.startsWith("- ")) {
+      const row = lines[idx++];
+      const [key, value] = splitKey(row.text);
+      obj[key] = value === "" ? parseBlock(row.indent + 2) : coerce(value);
+    }
+    return obj;
+  }
+  return parseBlock(0);
+}
+
+function show(next) {
+  if (!scenes.length) return;
+  index = (next + scenes.length) % scenes.length;
+  const scene = scenes[index];
+  document.getElementById("cueId").textContent = "H" + String(index + 1);
+  document.getElementById("speaker").textContent = speakerLabel(scene.speaker);
+  document.getElementById("line").textContent = scene.on_screen || scene.title || scene.id;
+  document.getElementById("eq").textContent = scene.equation || (scene.slide && scene.slide.equation) || "";
+  document.getElementById("retakeId").textContent = scene.id;
+  const media = document.getElementById("media");
+  media.innerHTML = "";
+  const slide = scene.slide || {};
+  const rel = slide.gif || slide.image || "";
+  if (rel && online) {
+    const src = "/media/" + rel.replace(/^\.\//, "");
+    if (rel.endsWith(".mp4") || rel.endsWith(".webm")) {
+      const video = document.createElement("video");
+      video.src = src;
+      video.autoplay = true;
+      video.loop = true;
+      video.muted = true;
+      media.appendChild(video);
+    } else {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "";
+      media.appendChild(img);
+    }
+  }
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/project");
+    if (!res.ok) throw new Error("offline");
+    const data = await res.json();
+    scenes = (data.manifest && data.manifest.scenes) || [];
+    online = true;
+  } catch (err) {
+    online = false;
+    document.getElementById("importFile").classList.remove("hidden");
+    document.getElementById("hint").textContent = "Load video.yaml, then Space or arrows to step";
+  }
+  show(0);
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === " " || event.key === "ArrowRight") {
+    event.preventDefault();
+    show(index + 1);
+  }
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    show(index - 1);
+  }
+});
+
+document.getElementById("importFile").addEventListener("change", async (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const manifest = parseYaml(await file.text());
+  scenes = manifest.scenes || [];
+  show(0);
+});
+
+load();
+</script>
+</body>
+</html>
