@@ -1,5 +1,7 @@
 # Scientific videos
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 This repo is a lean template for designing, previewing, recording, and assembling scientific videos. Each project lives under `projects/<slug>/` and is driven by `video.yaml`.
 
 Picture follows audio. Record or synthesize speech first, then time Manim scenes, slides, and Zoom clips to that timeline.
@@ -65,3 +67,7 @@ Allowed modes are `solo`, `duo_conversation`, and `team_handoff`. Allowed themes
 - Yield surface example: [examples/yield_surface/](examples/yield_surface/)
 
 The yield surface example compares the von Mises cylinder with the Tresca hexagonal prism in a 1:1:1 box in principal stress space. Both surfaces are convex. The hydrostatic axis is the space diagonal, with right-handed axes e1 × e2 = e3.
+
+## License
+
+Licensed under [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (`LicenseRef-MITNC-1.0`).
