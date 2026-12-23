@@ -50,7 +50,7 @@ class StudioServer:
 
     def announce(self):
         url = f"http://{self.host}:{self.port}"
-        tunnel = f"ssh -fN -L {self.port}:127.0.0.1:{self.port} mc2"
+        tunnel = f"ssh -fN -L {self.port}:127.0.0.1:{self.port} <remote-host>"
         print(f"Studio: {url}")
         print(f"Prompt cards: {url}/prompt-cards")
         print(tunnel)

@@ -1,11 +1,19 @@
 from pathlib import Path
-import subprocess
+import re, subprocess
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZE_LIMIT = 1 * 1024 * 1024
 WHITELIST = {
     "examples/yield_surface/references/Chap14_Graphical_Representation_v03.pdf"}
+MACHINE_PATTERNS = (
+    re.compile(r"/home/[a-zA-Z0-9._-]+/"),
+    re.compile(r"/Users/[a-zA-Z0-9._-]+/"),
+    re.compile(r"[A-Za-z]:\\Users\\[a-zA-Z0-9._-]+"),
+    re.compile(r"\bm[1-4]\s+mac\b", re.IGNORECASE),
+    re.compile(r"\bmac" + r"book\b", re.IGNORECASE),
+    re.compile(r"ssh\s+-fN\s+-L\s+\S+\s+(?!<)[A-Za-z0-9._-]+"),
+)
 
 
 def _tracked_files():
@@ -51,3 +59,17 @@ def test_tracked_files_stay_under_one_mib():
         if size > SIZE_LIMIT:
             oversized.append((name, size))
     assert oversized == []
+
+
+def test_no_specific_machine_or_internal_host_names():
+    tracked = _tracked_files()
+    hits = []
+    for name in tracked:
+        path = ROOT / name
+        if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".mp4", ".pdf", ".pptx"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for pattern in MACHINE_PATTERNS:
+            if pattern.search(text):
+                hits.append((name, pattern.pattern))
+    assert hits == []

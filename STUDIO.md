@@ -16,10 +16,10 @@ On a workstation:
 scivid studio projects/<slug>/video.yaml --host 127.0.0.1 --port 8765
 ```
 
-On `mc2`, start the same command, then from the laptop:
+On a remote host, start the same command, then forward the port from your local machine:
 
 ```bash
-ssh -fN -L 8765:127.0.0.1:8765 mc2
+ssh -fN -L 8765:127.0.0.1:8765 <remote-host>
 ```
 
 Open `http://127.0.0.1:8765`. Prompt cards live at `/prompt-cards`.

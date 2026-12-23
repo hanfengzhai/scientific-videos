@@ -21,7 +21,7 @@ scivid studio projects/demo_clip/video.yaml --host 127.0.0.1 --port 8765
 
 Copy a starter from `templates/` when you want a full beat list.
 
-On `mc2`:
+On a Slurm cluster:
 
 ```bash
 conda env create -f environment.yml
@@ -31,10 +31,10 @@ python scripts/run_tests.py
 PROJECT_YAML=projects/<slug>/video.yaml sbatch slurm/run_pipeline.sbatch
 ```
 
-From a laptop, tunnel to the Studio on `mc2`:
+From a local machine, tunnel to a remote Studio host:
 
 ```bash
-ssh -fN -L 8765:127.0.0.1:8765 mc2
+ssh -fN -L 8765:127.0.0.1:8765 <remote-host>
 ```
 
 Then open `http://127.0.0.1:8765`.

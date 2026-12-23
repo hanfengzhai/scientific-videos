@@ -6,7 +6,7 @@ This repository is a single-branch (`main`) template for designing, previewing, 
 
 1. Read this file and `STUDIO.md`.
 2. Open `projects/<slug>/video.yaml` (or copy a starter from `templates/` once those files exist).
-3. Keep all compute on a workstation or on `mc2`. Do not run Python or shell compute scripts on the M1 Mac.
+3. Run builds and tests on a workstation or remote compute node with FFmpeg and LaTeX installed.
 
 ## Start a project
 
@@ -76,15 +76,15 @@ Local:
 scivid studio projects/<slug>/video.yaml --host 127.0.0.1 --port 8765
 ```
 
-From a laptop, tunnel to `mc2`:
+From a local machine, tunnel to a remote host:
 
 ```bash
-ssh -fN -L 8765:127.0.0.1:8765 mc2
+ssh -fN -L 8765:127.0.0.1:8765 <remote-host>
 ```
 
 Then open `http://127.0.0.1:8765`.
 
-## Tests on mc2
+## Tests
 
 ```bash
 conda env create -f environment.yml
