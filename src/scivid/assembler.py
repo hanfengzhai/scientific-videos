@@ -241,17 +241,80 @@ class MasterAssembler:
         except ValueError:
             return False
 
-    def _synthesize_scene_voice(self, scene, duration, work):
+    def _synthesize_scene_voice(self, scene, duration, work, lead_s=0.35, beat_gap_s=0.20):
         if self._voice_engine is None:
             self._voice_engine = load_voice_backend(self.voice_backend, **self.voice_options)
         wav = work / f"{scene.id}_voice.wav"
+        beats_json = work / f"{scene.id}_beats.json"
+        if scene.beats and self.voice_backend != "prebuilt":
+            return self._synthesize_scene_beats(
+                scene, duration, work, wav, beats_json, lead_s=lead_s, beat_gap_s=beat_gap_s)
         spoken = scene.narration or scene.on_screen or scene.title
         self._voice_engine.synthesize(
             spoken, duration, wav, speaker=scene.speaker,
             voice_kind=scene.voice_kind, voice_sources=scene.voice_sources,
             allow_preview_human=True)
         speech_dur = float(self.normalizer.probe(wav)["duration_s"])
+        if self.voice_backend == "prebuilt" and not beats_json.is_file():
+            voice_dir = self.voice_options.get("voice_dir") or ""
+            if voice_dir:
+                cand = Path(voice_dir) / beats_json.name
+                if cand.is_file():
+                    shutil.copy2(cand, beats_json)
         return wav, speech_dur
+
+    def _synthesize_scene_beats(self, scene, duration, work, out_wav, beats_json,
+                                lead_s=0.35, beat_gap_s=0.20):
+        part_wavs = []
+        records = []
+        cursor = float(lead_s)
+        per_dur = max(2.0, float(duration) / max(1, len(scene.beats)))
+        for idx, text in enumerate(scene.beats):
+            part = work / f"{scene.id}_b{idx:02d}.wav"
+            self._voice_engine.synthesize(
+                text, per_dur, part, speaker=scene.speaker,
+                voice_kind=scene.voice_kind, voice_sources=scene.voice_sources,
+                allow_preview_human=True)
+            seg_dur = float(self.normalizer.probe(part)["duration_s"])
+            records.append({
+                "index": idx, "text": text,
+                "start_s": round(cursor, 4),
+                "end_s": round(cursor + seg_dur, 4),
+                "duration_s": round(seg_dur, 4)})
+            part_wavs.append(part)
+            cursor += seg_dur + float(beat_gap_s)
+        self._concat_beat_wavs(part_wavs, out_wav, gap_s=beat_gap_s)
+        with open(beats_json, "w", encoding="utf-8") as handle:
+            json.dump({"scene_id": scene.id, "lead_s": lead_s, "gap_s": beat_gap_s, "beats": records}, handle, indent=2)
+        print(f"---> saved data: {beats_json}")
+        speech_dur = float(self.normalizer.probe(out_wav)["duration_s"])
+        return out_wav, speech_dur
+
+    def _concat_beat_wavs(self, part_wavs, out_wav, gap_s=0.20):
+        if len(part_wavs) == 1:
+            shutil.copy2(part_wavs[0], out_wav)
+            print(f"---> saved data: {out_wav}")
+            return out_wav
+        inputs = []
+        filters = []
+        labels = []
+        for idx, part in enumerate(part_wavs):
+            inputs.extend(["-i", str(part)])
+            if idx < len(part_wavs) - 1 and float(gap_s) > 0.0:
+                filters.append(
+                    f"[{idx}:a]aresample={AUDIO_RATE},aformat=channel_layouts=stereo,"
+                    f"apad=pad_dur={float(gap_s):.4f}[a{idx}]")
+            else:
+                filters.append(f"[{idx}:a]aresample={AUDIO_RATE},aformat=channel_layouts=stereo[a{idx}]")
+            labels.append(f"[a{idx}]")
+        filt = ";".join(filters) + f";{''.join(labels)}concat=n={len(part_wavs)}:v=0:a=1[aout]"
+        cmd = [
+            self.ffmpeg, "-y", *inputs, "-filter_complex", filt,
+            "-map", "[aout]", "-ar", str(AUDIO_RATE), "-ac", "2",
+            "-c:a", "pcm_s16le", str(out_wav)]
+        self._run(cmd)
+        print(f"---> saved data: {out_wav}")
+        return out_wav
 
     def _mux_voice(self, video_src, voice_wav, dst, duration):
         lead_ms = 350
@@ -318,7 +381,8 @@ class MasterAssembler:
         cmd = [
             self.ffmpeg, "-y", *inputs, "-filter_complex", filt,
             "-map", v_prev, "-map", a_prev,
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(self.profile.fps),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(self.profile.crf),
+            "-pix_fmt", "yuv420p", "-r", str(self.profile.fps),
             "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
             "-movflags", "+faststart", str(dst)]
         self._run(cmd)

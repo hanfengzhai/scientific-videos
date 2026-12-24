@@ -156,13 +156,27 @@ class ClipNormalizer:
         with_audio = work / "with_audio.mp4"
         scaled = work / "scaled.mp4"
         self.inject_silence(src, with_audio, duration_s=duration_s)
-        cmd = [
-            self.ffmpeg, "-y", "-i", str(with_audio),
-            "-vf", self.scale_pad_filter(),
-            "-c:v", "libx264", "-preset", "medium", "-crf", str(self.crf),
-            "-pix_fmt", "yuv420p", "-r", str(self.fps),
-            "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
-            "-movflags", "+faststart", str(scaled)]
+        info = self.probe(with_audio)
+        already_matched = (
+            info["width"] == self.width
+            and info["height"] == self.height
+            and abs(float(info["fps"]) - float(self.fps)) < 0.05
+            and info["pix_fmt"] == "yuv420p"
+        )
+        if already_matched:
+            cmd = [
+                self.ffmpeg, "-y", "-i", str(with_audio),
+                "-c:v", "copy",
+                "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
+                "-movflags", "+faststart", str(scaled)]
+        else:
+            cmd = [
+                self.ffmpeg, "-y", "-threads", "4", "-i", str(with_audio),
+                "-vf", self.scale_pad_filter(),
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", str(self.crf),
+                "-threads", "4", "-pix_fmt", "yuv420p", "-r", str(self.fps),
+                "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
+                "-movflags", "+faststart", str(scaled)]
         self._run(cmd)
         stats = self.measure_loudness(scaled)
         self.apply_loudnorm(scaled, dst, stats=stats)
@@ -199,7 +213,7 @@ class ClipNormalizer:
             self.ffmpeg, "-y", "-i", str(base), "-i", str(cam),
             "-filter_complex", filt + "[vout]",
             "-map", "[vout]", "-map", "0:a?",
-            "-c:v", "libx264", "-preset", "medium", "-crf", str(self.crf),
+            "-c:v", "libx264", "-preset", "fast", "-crf", str(self.crf),
             "-pix_fmt", "yuv420p", "-r", str(self.fps),
             "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
             "-shortest", "-movflags", "+faststart", str(dst)]

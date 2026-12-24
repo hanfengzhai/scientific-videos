@@ -22,13 +22,16 @@ Allowed themes: `slate_3b1b`, `paper_light`.
 
 Each scene needs a short on-screen line, at most one equation, and a speaker tag.
 
-## Beat rules
+## Beat and quality rules (mandatory for all scientific videos)
 
-- All on-screen text and math MUST use genuine LaTeX Latin Modern Roman (`manim.Tex` / `manim.MathTex` with `\usepackage{lmodern}`), never `manim.Text(...)` sans-serif fallbacks.
-- At most one equation per beat.
-- Soft warning above 12 on-screen words.
-- Hard cap: 16 words on a standard beat, 24 words on a `worked_example` beat.
-- Never mix a real human voice and a cloned voice inside the same scene.
+- **Genuine LaTeX font everywhere:** All on-screen text and math MUST use genuine LaTeX Latin Modern Roman (`manim.Tex` / `manim.MathTex` with `\usepackage{lmodern}`), ONE uniform font size across every frame, zero bullet/middle-dot clutter, and zero overlaps. Never use `manim.Text(...)` sans-serif fallbacks.
+- **Smooth sentence-to-sentence flow:** Every single spoken sentence must proceed directly from the previous sentence and introduce the next sentence across the entire video, including across scene boundaries.
+- **Exciting opening and 3D simulation visuals:** Open with a vivid, memorable physical hook. Prefer rich 3D rotating or deforming effects and genuine numerical simulation visuals (with exact `1:1:1` 3D boxes) in mathematics and solid mechanics.
+- **Exact sentence-to-visual sync and continuous transitions:** Every animation must match the exact sentence currently being spoken (use per-sentence `beats` so visuals never freeze while narrating new ideas), and every visual must transition smoothly from the previous scene into the next.
+- **Explain every equation variable physically:** Whenever any equation appears on screen, clearly explain the physical meaning of every variable in spoken narration and highlight each symbol as it is named.
+- **Simple everyday words:** Whenever a simpler, easier word conveys the same meaning, always use the simpler word.
+- **Multi-agent correctness audit:** Audit every statement, equation, sign convention, boundary assumption, simulation helper, and rendered frame before publishing.
+- **Beat limits and voice separation:** At most one equation per beat; soft warning above 12 on-screen words; hard cap 16 words on a standard beat (24 on `worked_example`). Never mix a real human voice and a cloned voice inside the same scene.
 
 Run:
 

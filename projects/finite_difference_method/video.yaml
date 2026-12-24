@@ -1,15 +1,15 @@
 slug: finite_difference_method
-title: "Finite Difference Method: Stencils, Systems, and Stability"
+title: "How the Finite Difference Method Works"
 mode: solo
 voice_mode: cloned
 theme: slate_3b1b
-summary: A concise three-minute visual walkthrough of the finite difference method, moving from discretizing a heated metal rod to central differences, tridiagonal linear systems, two-dimensional five-point stencils, explicit stability limits, implicit damping, and the interactive web tool.
-youtube_title: "Finite Difference Method: Stencils, Linear Systems, and Stability"
+summary: A clear visual guide to the finite difference method, moving from a heated 3D metal bar to central slopes, fast tridiagonal matrices, a 3D deforming 2D plate, explicit time-step blow-ups, calm implicit waves, and a live browser tool.
+youtube_title: "How the Finite Difference Method Works"
 fps: 60
 width: 1920
 height: 1080
 lufs: -14.0
-transition_s: 0.35
+transition_s: 0.0
 burn_subtitles: false
 links:
   doi: ""
@@ -18,93 +18,120 @@ links:
   web: https://hanfengzhai.com/file/teaching/tools/finite-difference-method/
 scenes:
   - id: s01_rod_problem
-    kind: manim_2d
-    title: Discretize the heated rod
-    duration_s: 18.0
+    kind: manim_3d
+    title: Turn a smooth rod into grid points
+    duration_s: 26.0
     speaker: host
     voice_kind: cloned
     voice_sources: [cloned]
     beat_kind: standard
-    on_screen: Replace derivatives with grid arithmetic
-    narration: "How do we compute the temperature along a heated metal rod when no closed-form solution exists? In the finite difference method, we slice the rod into evenly spaced grid nodes and replace continuous derivatives with simple arithmetic between neighboring values."
-    equation: -\alpha u''(x) = q(x)
+    on_screen: Turn a smooth rod into grid points
+    beats:
+      - "Hold a flame under a cold metal bar with fixed cool ends, and a glowing wave of heat races outward."
+      - "Nature updates temperature u at every spot x along the bar at once, yet a computer can only store a finite list of numbers."
+      - "To solve this steady heat law, where added heat q balances spread speed alpha times the temperature bend u double prime, we break space into steps."
+      - "The finite difference method slices the bar by equal spacing h, keeping only the temperature u sub i at each grid point i."
+    equation: '-\alpha u''''(x) = q(x)'
     manim_scene: scenes/fdm_scenes.py:RodDiscretizationScene
     zoom_pip: false
   - id: s02_central_stencil
     kind: manim_2d
-    title: Central difference cancels linear error
-    duration_s: 20.0
+    title: Looking both ways cancels the slope error
+    duration_s: 26.0
     speaker: host
     voice_kind: cloned
     voice_sources: [cloned]
     beat_kind: standard
-    on_screen: Symmetric steps cancel the linear error
-    narration: "To approximate the first derivative at node i, a forward secant uses only the neighbor on the right and leaves a first-order error proportional to the spacing h. Taking a symmetric step both forward and backward cancels that linear error term, giving the central difference with second-order accuracy."
-    equation: D_0 u_i = \frac{u_{i+1} - u_{i-1}}{2h}
+    on_screen: Looking both ways cancels the slope error
+    beats:
+      - "Once we only know temperatures at those grid points, how do we find a slope without a smooth curve?"
+      - "The simplest guess links spot x sub i to its right neighbor u sub i plus one, which tilts off a bending curve."
+      - "Stepping left to u sub i minus one and right to u sub i plus one balances that tilt, giving the slope u prime over width two h."
+      - "Halving the grid spacing h drops this central slope error by four, so we can reuse it to find the bend u double prime."
+    equation: 'u''(x_i) \approx \frac{u_{i+1} - u_{i-1}}{2h}'
     manim_scene: scenes/fdm_scenes.py:CentralStencilScene
     zoom_pip: false
   - id: s03_tridiagonal_bvp
     kind: manim_2d
-    title: Curvature stencil builds a tridiagonal system
-    duration_s: 20.0
+    title: Local bend builds a tridiagonal system
+    duration_s: 26.0
     speaker: host
     voice_kind: cloned
     voice_sources: [cloned]
     beat_kind: standard
-    on_screen: Local curvature builds a tridiagonal system
-    narration: "Applying differences twice gives the classic one, minus two, one curvature stencil. Writing that three-point rule at every interior node turns the differential equation into a sparse tridiagonal linear system, which the Thomas algorithm solves in linear time."
-    equation: D^{2} u_i = \frac{u_{i-1} - 2 u_i + u_{i+1}}{h^{2}}
+    on_screen: Local bend builds a tridiagonal system
+    beats:
+      - "Taking a forward slope minus a backward slope gives that bend u double prime from three points, with weights one, minus two, and one over h squared."
+      - "This three-point rule is a stencil, and the minus sign in our heat law flips its weights to minus one, two, minus one."
+      - "Writing this rule at every inside point builds A u equals f, linking neighbor weights A with one over h squared, unknown temperatures u, and heat inputs f."
+      - "Since only three center diagonals are nonzero, this tridiagonal matrix solves in one fast pass, ready to scale up to a flat metal plate."
+    equation: 'u''''(x_i) \approx \frac{u_{i-1} - 2 u_i + u_{i+1}}{h^{2}}'
     manim_scene: scenes/fdm_scenes.py:TridiagonalBvpScene
     zoom_pip: false
   - id: s04_2d_compass
-    kind: manim_2d
-    title: Five-point stencil on a two-dimensional plate
-    duration_s: 20.0
+    kind: manim_3d
+    title: Four neighbors balance every point on a plate
+    duration_s: 26.0
     speaker: host
     voice_kind: cloned
     voice_sources: [cloned]
     beat_kind: standard
-    on_screen: Five neighbors couple every interior node
-    narration: "In two dimensions, the same idea combines horizontal and vertical second differences into the five-point compass stencil. Every interior temperature relaxes toward the average of its four compass neighbors plus local heating, driving the plate smoothly to steady state."
-    equation: -\nabla_h^{2} u_{i,j} = f_{i,j}
+    on_screen: Four neighbors balance every point on a plate
+    beats:
+      - "On a flat metal plate, heat spreads both left to right and up and down across a square grid of rows i and columns j."
+      - "Adding the left-right and up-down stencils combines two plus two into a center weight of four, linked to its four nearest neighbors."
+      - "Dividing by four shows that each temperature u sub i j equals one quarter of the sum of those four neighbors and h squared times local heat f sub i j."
+      - "That balance lifts the temperature surface smoothly to its final steady glow, yet watching heat move moment by moment means stepping forward in time too."
+    equation: 'u_{i,j} = \frac{1}{4}\bigl(u_{i+1,j} + u_{i-1,j} + u_{i,j+1} + u_{i,j-1} + h^{2} f_{i,j}\bigr)'
     manim_scene: scenes/fdm_scenes.py:FivePointGridScene
     zoom_pip: false
   - id: s05_ftcs_stability
-    kind: manim_2d
-    title: Explicit time stepping hits the stability limit
-    duration_s: 22.0
+    kind: manim_3d
+    title: Explicit time steps fail above one half
+    duration_s: 26.0
     speaker: host
     voice_kind: cloned
     voice_sources: [cloned]
     beat_kind: standard
-    on_screen: Explicit steps fail above one half
-    narration: "When heat evolves in time, explicit marching updates each node directly from the previous step. That stays smooth only when the diffusion number r, alpha delta t over delta x squared, stays at or below one half. Push r slightly above one half, and the highest grid frequency flips sign and blows up into sawtooth waves."
-    equation: r = \frac{\alpha \Delta t}{\Delta x^{2}} \le \frac{1}{2}
+    on_screen: Explicit time steps fail above one half
+    beats:
+      - "Back on our one-dimensional metal bar, the simplest time step updates each point directly from the previous moment, called an explicit step."
+      - "Whether it stays smooth depends on one ratio r, the spread speed alpha times the time step delta t over grid spacing delta x squared."
+      - "When r stays at or below one half, like zero point four on the left, heat spreads gently and every bump smooths out."
+      - "Push r to zero point six on the right, and each point sends out more heat than it holds, flipping sign every step into wild zigzag spikes."
+    equation: 'r = \frac{\alpha \Delta t}{\Delta x^{2}} \le \frac{1}{2}'
     manim_scene: scenes/fdm_scenes.py:ExplicitStabilityScene
     zoom_pip: false
   - id: s06_implicit_cfl
     kind: manim_2d
-    title: Implicit damping and the wave CFL limit
-    duration_s: 22.0
+    title: Implicit steps keep every wave bounded
+    duration_s: 26.0
     speaker: host
     voice_kind: cloned
     voice_sources: [cloned]
     beat_kind: standard
-    on_screen: Implicit updates damp every high frequency
-    narration: "Fourier stability analysis explains both the failure and the cure. While explicit stepping drops the amplification factor below minus one, implicit methods such as Backward Euler and Crank-Nicolson keep the amplification magnitude at or below one for any time step. The same Fourier lens governs wave advection through the Courant condition."
+    on_screen: Implicit steps keep every wave bounded
+    beats:
+      - "To see why those zigzags explode at r equals zero point six, Fourier testing checks each wave tightness theta, from smooth shapes at zero to the sharpest zigzag at pi."
+      - "The growth factor G of theta shows how one step scales a wave, and explicit steps dive below minus one, making sharp zigzags flip and grow."
+      - "The fix is an implicit step, which links future neighbors together and solves that same fast tridiagonal matrix from earlier."
+      - "Implicit rules like Backward Euler and Crank-Nicolson keep the size of G at or below one for any time step, so no wave ever blows up."
     equation: '|G(\theta)| \le 1'
     manim_scene: scenes/fdm_scenes.py:FourierStabilityScene
     zoom_pip: false
   - id: s07_cta
     kind: manim_2d
-    title: Explore the interactive finite difference labs
-    duration_s: 15.0
+    title: Try the live finite difference tool
+    duration_s: 18.0
     speaker: host
     voice_kind: cloned
     voice_sources: [cloned]
     beat_kind: standard
-    on_screen: Try the live interactive labs
-    narration: "Every stencil, tridiagonal solve, two-dimensional plate, and stability limit we just saw runs live in your browser. Open the interactive finite difference tool linked below to experiment with grid spacing and time steps yourself."
+    on_screen: Try the live finite difference tool
+    beats:
+      - "Watching waves stay calm or blow up makes even more sense when you change the grid spacing and time step yourself."
+      - "Every idea we just built, from the heated bar and flat plate to explicit and implicit steps, runs live right in your browser."
+      - "Open the interactive tool linked below, push the ratio r past one half, and see the finite difference method come alive."
     equation: ""
     manim_scene: scenes/fdm_scenes.py:InteractiveToolCtaScene
     zoom_pip: false

@@ -4,7 +4,7 @@
 
 This repo is a lean template for designing, previewing, recording, and assembling scientific videos. Each project lives under `projects/<slug>/` and is driven by `video.yaml`.
 
-Picture follows audio. Record or synthesize speech first, then time Manim scenes, slides, and Zoom clips to that timeline.
+Picture follows audio. Record or synthesize speech first (including per-sentence `beats` so animations lock to exact sentence timestamps), then time 2D and 3D Manim scenes, slides, and Zoom clips to that timeline.
 
 ## Quick start
 

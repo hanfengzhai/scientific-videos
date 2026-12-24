@@ -189,6 +189,7 @@ class ManimSceneBuilder:
         env = os.environ.copy()
         env["SCIVID_PROJECT_DIR"] = str(self.project_dir)
         env["SCIVID_TIMELINE"] = str(self.timeline_path())
+        env["SCIVID_BEATS_JSON"] = str(self.build_dir / "scenes" / f"{scene.id}_beats.json")
         env["SCIVID_STYLE_JSON"] = str(style_path)
         env["SCIVID_SCENE_ID"] = scene.id
         env["SCIVID_DURATION_S"] = f"{float(duration_s):.6f}"
@@ -339,6 +340,17 @@ def _load_timeline_helper(default_s):
     return TimelineHelper(path if path else None, default_s=duration)
 
 
+def _load_beats_timings():
+    path = os.environ.get("SCIVID_BEATS_JSON", "")
+    if path and Path(path).is_file():
+        with open(path, "r", encoding="utf-8") as handle:
+            raw = json.load(handle)
+        rows = raw.get("beats") if isinstance(raw, dict) else raw
+        if isinstance(rows, list):
+            return rows
+    return []
+
+
 def _hex_to_manim(manim, color):
     return manim.ManimColor(color)
 
@@ -373,10 +385,35 @@ def _build_scene_classes():
             self.tokens = _load_style_tokens()
             self.scene_id = self.scene_id or os.environ.get("SCIVID_SCENE_ID", "") or self.__class__.__name__
             self.timeline = _load_timeline_helper(self.default_duration_s)
+            self.beats = _load_beats_timings()
             self.camera.background_color = _hex_to_manim(manim, self.tokens["bg"])
             self._used_s = 0.0
             self.font_name = FONT_NAME
             self.font_size = int(self.tokens.get("font_size", FONT_SIZE))
+
+        def beat_window(self, idx, total_beats=4):
+            if 0 <= int(idx) < len(self.beats):
+                row = self.beats[int(idx)]
+                return float(row["start_s"]), float(row["end_s"])
+            total = max(1, int(total_beats))
+            usable = max(3.0, self.cue_seconds() - 0.90)
+            step = usable / total
+            start = 0.35 + int(idx) * step
+            return start, start + step
+
+        def play_to(self, target_s, *animations, min_s=0.20, **kwargs):
+            dt = max(float(min_s), float(target_s) - self._used_s)
+            if animations:
+                self.play(*animations, run_time=dt, **kwargs)
+            else:
+                self.wait(dt)
+            self._used_s += dt
+            return dt
+
+        def play_for_beat(self, idx, *animations, total_beats=4, frac=1.0, min_s=0.20, **kwargs):
+            start_s, end_s = self.beat_window(idx, total_beats=total_beats)
+            target_s = start_s + float(frac) * (end_s - start_s)
+            return self.play_to(target_s, *animations, min_s=min_s, **kwargs)
 
         def ink(self):
             return _hex_to_manim(manim, self.tokens["ink"])
@@ -391,7 +428,7 @@ def _build_scene_classes():
             return _hex_to_manim(manim, self.tokens["highlight"])
 
         def cue_seconds(self):
-            return self.timeline.cue_duration(self.scene_id, self.default_duration_s)
+            return self.timeline.cue_duration(self.scene_id)
 
         def make_text(self, text, color=None):
             return manim.Tex(
@@ -434,10 +471,35 @@ def _build_scene_classes():
             self.tokens = _load_style_tokens()
             self.scene_id = self.scene_id or os.environ.get("SCIVID_SCENE_ID", "") or self.__class__.__name__
             self.timeline = _load_timeline_helper(self.default_duration_s)
+            self.beats = _load_beats_timings()
             self.camera.background_color = _hex_to_manim(manim, self.tokens["bg"])
             self._used_s = 0.0
             self.font_name = FONT_NAME
             self.font_size = int(self.tokens.get("font_size", FONT_SIZE))
+
+        def beat_window(self, idx, total_beats=4):
+            if 0 <= int(idx) < len(self.beats):
+                row = self.beats[int(idx)]
+                return float(row["start_s"]), float(row["end_s"])
+            total = max(1, int(total_beats))
+            usable = max(3.0, self.cue_seconds() - 0.90)
+            step = usable / total
+            start = 0.35 + int(idx) * step
+            return start, start + step
+
+        def play_to(self, target_s, *animations, min_s=0.20, **kwargs):
+            dt = max(float(min_s), float(target_s) - self._used_s)
+            if animations:
+                self.play(*animations, run_time=dt, **kwargs)
+            else:
+                self.wait(dt)
+            self._used_s += dt
+            return dt
+
+        def play_for_beat(self, idx, *animations, total_beats=4, frac=1.0, min_s=0.20, **kwargs):
+            start_s, end_s = self.beat_window(idx, total_beats=total_beats)
+            target_s = start_s + float(frac) * (end_s - start_s)
+            return self.play_to(target_s, *animations, min_s=min_s, **kwargs)
 
         def ink(self):
             return _hex_to_manim(manim, self.tokens["ink"])
@@ -452,7 +514,7 @@ def _build_scene_classes():
             return _hex_to_manim(manim, self.tokens["highlight"])
 
         def cue_seconds(self):
-            return self.timeline.cue_duration(self.scene_id, self.default_duration_s)
+            return self.timeline.cue_duration(self.scene_id)
 
         def make_text(self, text, color=None):
             return manim.Tex(

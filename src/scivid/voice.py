@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
-import asyncio, json, os, shutil, subprocess, time, wave
+import asyncio, json, os, re, shutil, subprocess, time, wave
 
 from scivid.normalizer import AUDIO_RATE
 
@@ -197,6 +197,22 @@ class EdgeTtsVoice(VoiceBackend):
         return {"wav": str(out_wav), "srt": str(srt), "speaker": speaker, "voice": chosen, "backend": self.name}
 
 
+_SCIENTIFIC_TTS_PRONUNCIATION = (
+    (r"\bEuler\b", "Oiler"),
+    (r"\bCrank-Nicolson\b", "Crank Nickolson"),
+    (r"\bDirichlet\b", "Deer-ee-shlay"),
+    (r"\bNeumann\b", "Noy-mahn"),
+    (r"\bCauchy\b", "Co-shee"),
+)
+
+
+def _pronounce_for_tts(text):
+    out = (text or "").strip() or " "
+    for pattern, repl in _SCIENTIFIC_TTS_PRONUNCIATION:
+        out = re.sub(pattern, repl, out)
+    return out
+
+
 def _resolve_ref_text(ref_audio, ref_text=""):
     text = (ref_text or "").lstrip("\ufeff").strip()
     if text:
@@ -256,12 +272,13 @@ class F5TtsVoice(VoiceBackend):
     def _synthesize(self, text, duration_s, out_wav, speaker):
         ref_audio, ref_text = self.resolve_reference(speaker=speaker)
         spoken = (text or "").strip() or " "
+        tts_text = _pronounce_for_tts(spoken)
         engine = self._get_engine()
         raw_wav = out_wav.with_name(out_wav.stem + "_f5raw.wav")
         engine.infer(
             ref_file=str(ref_audio),
             ref_text=ref_text,
-            gen_text=spoken,
+            gen_text=tts_text,
             file_wave=str(raw_wav),
             speed=self.speed,
             nfe_step=self.nfe_step,

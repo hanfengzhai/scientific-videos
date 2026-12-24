@@ -233,3 +233,42 @@ def test_f5_tts_voice_resolves_sidecar_and_validates_inputs(tmp_path):
     assert parsed.command == "voice"
     assert parsed.voice == "f5_tts"
     assert parsed.voice_ref == str(ref_wav)
+
+
+@needs_ffmpeg
+def test_sentence_beats_write_exact_timings_json(tmp_path):
+    from scivid.assembler import MasterAssembler
+    from scivid.manifest import SceneSpec, VideoManifest
+
+    proj = tmp_path / "demo_beats"
+    proj.mkdir()
+    scene = SceneSpec(
+        id="s01_intro", kind="manim_2d", title="Open clearly",
+        duration_s=6.0, speaker="host", voice_kind="cloned",
+        voice_sources=("cloned",), on_screen="Simple words build flow",
+        beats=("First short sentence.", "Second linked sentence."))
+    assert scene.narration == "First short sentence. Second linked sentence."
+    manifest = VideoManifest(
+        slug="demo_beats", title="Demo Beats", mode="solo",
+        voice_mode="cloned", theme="slate_3b1b", scenes=(scene,),
+        path=str(proj / "video.yaml"))
+    asm = MasterAssembler(manifest, profile="proxy", voice_backend="silent", fit_voice=True)
+    tl = asm.synthesize_voices()
+    beats_json = proj / "build" / "scenes" / "s01_intro_beats.json"
+    assert beats_json.is_file()
+    payload = json.loads(beats_json.read_text(encoding="utf-8"))
+    assert len(payload["beats"]) == 2
+    assert payload["beats"][0]["start_s"] == pytest.approx(0.35, abs=0.02)
+    assert payload["beats"][1]["start_s"] > payload["beats"][0]["end_s"]
+    assert tl.cue("s01_intro").duration_s > 4.0
+
+
+def test_scientific_tts_pronunciation_normalization():
+    from scivid.voice import _pronounce_for_tts
+
+    spoken = "Backward Euler and Crank-Nicolson solve Cauchy problems."
+    out = _pronounce_for_tts(spoken)
+    assert "Oiler" in out
+    assert "Crank Nickolson" in out
+    assert "Co-shee" in out
+    assert "Euler" not in out
