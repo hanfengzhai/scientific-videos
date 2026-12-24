@@ -55,12 +55,15 @@ This writes `projects/<slug>/build/timeline.json` with `cue_id`, `duration_s`, `
 scivid decks projects/<slug>/video.yaml
 ```
 
-4. Build picture to the timeline (add `--voice edge_tts --fit-voice` for neural narration preview before Zoom ingest):
+4. Synthesize cloned voice narration (optional, using a local non-git 8–12 s reference clip plus matching `.txt` transcript) or build directly with a voice backend:
 
 ```bash
-scivid build projects/<slug>/video.yaml --profile proxy --voice edge_tts --fit-voice
-scivid build projects/<slug>/video.yaml --profile master
+scivid voice projects/<slug>/video.yaml --voice f5_tts --voice-ref voices/speaker_ref.wav
+scivid build projects/<slug>/video.yaml --profile proxy --voice prebuilt --fit-voice
+scivid build projects/<slug>/video.yaml --profile master --voice prebuilt --fit-voice
 ```
+
+For quick neural narration previews without a voice reference clip, pass `--voice edge_tts --fit-voice` directly to `scivid build`. Keep private voice reference files outside git (`voices/` is gitignored).
 
 5. Write YouTube chapters and the description:
 

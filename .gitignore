@@ -1,6 +1,7 @@
 *.mp4
 *.mov
 *.wav
+*.mp3
 *.m4a
 *.avi
 *.gif
@@ -13,6 +14,7 @@
 *.err
 *.tex
 build/
+voices/
 projects/*/build/
 projects/*/zoom/
 __pycache__/

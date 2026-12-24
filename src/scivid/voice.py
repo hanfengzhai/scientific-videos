@@ -197,12 +197,138 @@ class EdgeTtsVoice(VoiceBackend):
         return {"wav": str(out_wav), "srt": str(srt), "speaker": speaker, "voice": chosen, "backend": self.name}
 
 
-def load_voice_backend(name):
+def _resolve_ref_text(ref_audio, ref_text=""):
+    text = (ref_text or "").lstrip("\ufeff").strip()
+    if text:
+        return text
+    env_text = os.environ.get("SCIVID_VOICE_REF_TEXT", "").lstrip("\ufeff").strip()
+    if env_text:
+        return env_text
+    sidecar = Path(ref_audio).with_suffix(".txt")
+    if sidecar.is_file():
+        return sidecar.read_text(encoding="utf-8-sig").strip()
+    return ""
+
+
+class F5TtsVoice(VoiceBackend):
+    name = "f5_tts"
+
+    def __init__(self, ref_audio=None, ref_text=None, speed=None, model_type=None,
+                 nfe_step=32, remove_silence=False, device=None):
+        self.ref_audio = ref_audio or os.environ.get("SCIVID_VOICE_REF", "")
+        self.ref_text = "" if ref_text is None else str(ref_text)
+        raw_speed = os.environ.get("SCIVID_VOICE_SPEED", "1.0") if speed is None else speed
+        self.speed = float(raw_speed)
+        if not (0.5 <= self.speed <= 1.8):
+            raise ValueError("voice speed must sit between 0.5 and 1.8")
+        self.model_type = str(model_type or os.environ.get("SCIVID_F5_MODEL", "F5TTS_v1_Base"))
+        self.nfe_step = int(nfe_step)
+        self.remove_silence = bool(remove_silence)
+        self.device = device or os.environ.get("SCIVID_VOICE_DEVICE") or None
+        self._engine = None
+
+    def resolve_reference(self, speaker="host"):
+        key = f"SCIVID_VOICE_REF_{str(speaker).upper()}"
+        ref_path = os.environ.get(key, "") or self.ref_audio
+        if not ref_path:
+            raise ValueError(
+                "voice reference clip is required (pass --voice-ref or set SCIVID_VOICE_REF)")
+        audio_path = Path(ref_path)
+        if not audio_path.is_file():
+            raise ValueError(f"missing voice reference clip: {audio_path}")
+        text = _resolve_ref_text(audio_path, self.ref_text)
+        return audio_path, text
+
+    def _get_engine(self):
+        if self._engine is not None:
+            return self._engine
+        try:
+            from f5_tts.api import F5TTS
+        except ImportError as exc:
+            raise ValueError(
+                "f5-tts is required for F5TtsVoice (install optional extra 'voice-clone')") from exc
+        kwargs = {"model": self.model_type}
+        if self.device:
+            kwargs["device"] = self.device
+        self._engine = F5TTS(**kwargs)
+        return self._engine
+
+    def _synthesize(self, text, duration_s, out_wav, speaker):
+        ref_audio, ref_text = self.resolve_reference(speaker=speaker)
+        spoken = (text or "").strip() or " "
+        engine = self._get_engine()
+        raw_wav = out_wav.with_name(out_wav.stem + "_f5raw.wav")
+        engine.infer(
+            ref_file=str(ref_audio),
+            ref_text=ref_text,
+            gen_text=spoken,
+            file_wave=str(raw_wav),
+            speed=self.speed,
+            nfe_step=self.nfe_step,
+            remove_silence=self.remove_silence)
+        if not raw_wav.is_file() or raw_wav.stat().st_size <= 44:
+            raise ValueError(f"f5_tts produced empty audio for {out_wav.name}")
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg:
+            cmd = [
+                ffmpeg, "-y", "-i", str(raw_wav),
+                "-ar", str(AUDIO_RATE), "-ac", "2", "-c:a", "pcm_s16le", str(out_wav)]
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            if raw_wav.is_file():
+                raw_wav.unlink()
+            if result.returncode != 0:
+                raise ValueError(result.stderr[-2000:] or "ffmpeg f5_tts conversion failed")
+        else:
+            shutil.move(str(raw_wav), str(out_wav))
+        print(f"---> saved data: {out_wav}")
+        srt = out_wav.with_suffix(".srt")
+        self.write_subtitles(spoken, duration_s, srt)
+        return {
+            "wav": str(out_wav), "srt": str(srt), "speaker": speaker,
+            "ref_audio": str(ref_audio), "backend": self.name}
+
+
+class PrebuiltVoice(VoiceBackend):
+    name = "prebuilt"
+
+    def __init__(self, voice_dir=None):
+        raw_dir = voice_dir or os.environ.get("SCIVID_VOICE_DIR", "")
+        self.voice_dir = Path(raw_dir) if raw_dir else None
+
+    def _synthesize(self, text, duration_s, out_wav, speaker):
+        src = None
+        if self.voice_dir is not None:
+            candidate = self.voice_dir / out_wav.name
+            if candidate.is_file():
+                src = candidate
+        if src is None and out_wav.is_file():
+            src = out_wav
+        if src is None:
+            raise ValueError(f"missing prebuilt voice clip: {out_wav}")
+        if src.resolve() != out_wav.resolve():
+            shutil.copy2(src, out_wav)
+        print(f"---> saved data: {out_wav}")
+        srt = out_wav.with_suffix(".srt")
+        self.write_subtitles(text, duration_s, srt)
+        return {"wav": str(out_wav), "srt": str(srt), "speaker": speaker, "backend": self.name}
+
+
+def load_voice_backend(name, **kwargs):
     table = {
         "silent": SilentPlaceholderVoice,
         "edge_tts": EdgeTtsVoice,
         "kokoro": KokoroLocalVoice,
-        "api": ApiTtsVoice}
+        "api": ApiTtsVoice,
+        "f5_tts": F5TtsVoice,
+        "prebuilt": PrebuiltVoice}
     if name not in table:
         raise ValueError(f"unknown voice backend: {name}")
-    return table[name]()
+    cls = table[name]
+    clean = {k: v for k, v in kwargs.items() if v is not None and v != ""}
+    if cls is F5TtsVoice:
+        allowed = {k: v for k, v in clean.items() if k in ("ref_audio", "ref_text", "speed", "model_type", "nfe_step", "remove_silence", "device")}
+        return cls(**allowed)
+    if cls is PrebuiltVoice:
+        allowed = {k: v for k, v in clean.items() if k in ("voice_dir",)}
+        return cls(**allowed)
+    return cls()

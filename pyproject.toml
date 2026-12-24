@@ -17,6 +17,7 @@ dependencies = []
 core = ["pyyaml", "python-pptx", "pillow"]
 manim = ["manim"]
 audio-gpu = ["openai-whisper", "faster-whisper", "kokoro-onnx"]
+voice-clone = ["f5-tts", "soundfile"]
 sim3d = ["pyvista", "matplotlib"]
 dev = ["pytest"]
 

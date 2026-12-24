@@ -42,17 +42,18 @@ Then open `http://127.0.0.1:8765`.
 ## Build order
 
 1. Lint the beats in `video.yaml`.
-2. Ingest Zoom audio and write `build/timeline.json`.
+2. Ingest Zoom audio (`scivid ingest`) or synthesize cloned speech (`scivid voice --voice f5_tts --voice-ref <clip.wav>`) to write `build/timeline.json`.
 3. Build decks for every `slide_zoom` scene.
-4. Build a 480p proxy, then a 1080p or 4K master.
+4. Build a 480p proxy, then a 1080p or 4K master (pass `--voice prebuilt --fit-voice` to reuse synthesized scene audio on a render host).
 5. Package YouTube chapters and the description.
 
-Keep one voice kind per scene. A real human take and a cloned take never share a scene.
+Keep personal voice reference clips outside version control (for example under the ignored `voices/` directory or passed via `SCIVID_VOICE_REF` and an optional matching `.txt` transcript). Keep one voice kind per scene: a real human take and a cloned take never share a scene.
 
 ## Architecture
 
 - `src/scivid/manifest.py` loads `video.yaml` and checks beat word and equation caps.
 - `src/scivid/audio_ingest.py` cleans Zoom audio and writes the cue timeline.
+- `src/scivid/voice.py` provides narration backends (`silent`, `edge_tts`, `kokoro`, `api`, zero-shot `f5_tts`, and `prebuilt`).
 - `src/scivid/manim_runner.py` renders duration-driven 2D and 3D scenes, with a theme card if Manim is missing.
 - `src/scivid/deck_builder.py` writes equation PNGs, looping GIFs, `presenter.html`, and `slides.pptx`.
 - `src/scivid/assembler.py` times picture to the timeline and joins the master.
@@ -60,11 +61,12 @@ Keep one voice kind per scene. A real human take and a cloned take never share a
 
 Allowed modes are `solo`, `duo_conversation`, and `team_handoff`. Allowed themes are `slate_3b1b` and `paper_light`.
 
-## Starters and example
+## Starters and examples
 
 - Studio notes: [STUDIO.md](STUDIO.md)
 - Starter templates: [templates/](templates/)
 - Yield surface example: [examples/yield_surface/](examples/yield_surface/)
+- Finite Difference Method explainer: [projects/finite_difference_method/](projects/finite_difference_method/)
 
 The yield surface example compares the von Mises cylinder with the Tresca hexagonal prism in a 1:1:1 box in principal stress space. Both surfaces are convex. The hydrostatic axis is the space diagonal, with right-handed axes e1 × e2 = e3.
 

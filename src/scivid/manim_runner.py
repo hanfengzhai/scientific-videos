@@ -142,8 +142,10 @@ class ManimSceneBuilder:
     def write_style_json(self):
         self.manim_dir.mkdir(parents=True, exist_ok=True)
         path = self.manim_dir / "style_tokens.json"
-        with open(path, "w", encoding="utf-8") as handle:
+        tmp = self.manim_dir / f".style_tokens.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
             json.dump(self.style_payload(), handle, indent=2)
+        os.replace(tmp, path)
         print(f"---> saved data: {path}")
         return path
 
@@ -304,10 +306,14 @@ class ManimRunner:
         return dst
 
     def _find_rendered_mp4(self, media_dir, class_name):
-        matches = sorted(Path(media_dir).rglob(f"{class_name}.mp4"))
+        matches = [
+            p for p in sorted(Path(media_dir).rglob(f"{class_name}.mp4"))
+            if "partial_movie_files" not in p.parts and p.stat().st_size > 1024]
         if matches:
             return matches[-1]
-        matches = sorted(Path(media_dir).rglob("*.mp4"))
+        matches = [
+            p for p in sorted(Path(media_dir).rglob("*.mp4"))
+            if "partial_movie_files" not in p.parts and p.stat().st_size > 1024]
         if matches:
             return matches[-1]
         return None

@@ -1,0 +1,110 @@
+slug: finite_difference_method
+title: "Finite Difference Method: Stencils, Systems, and Stability"
+mode: solo
+voice_mode: cloned
+theme: slate_3b1b
+summary: A concise three-minute visual walkthrough of the finite difference method, moving from discretizing a heated metal rod to central differences, tridiagonal linear systems, two-dimensional five-point stencils, explicit stability limits, implicit damping, and the interactive web tool.
+youtube_title: "Finite Difference Method: Stencils, Linear Systems, and Stability"
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.35
+burn_subtitles: false
+links:
+  doi: ""
+  arxiv: ""
+  github: https://github.com/hanfengzhai/scientific-videos
+  web: https://hanfengzhai.com/file/teaching/tools/finite-difference-method/
+scenes:
+  - id: s01_rod_problem
+    kind: manim_2d
+    title: Discretize the heated rod
+    duration_s: 18.0
+    speaker: host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Replace derivatives with grid arithmetic
+    narration: "How do we compute the temperature along a heated metal rod when no closed-form solution exists? In the finite difference method, we slice the rod into evenly spaced grid nodes and replace continuous derivatives with simple arithmetic between neighboring values."
+    equation: -\alpha u''(x) = q(x)
+    manim_scene: scenes/fdm_scenes.py:RodDiscretizationScene
+    zoom_pip: false
+  - id: s02_central_stencil
+    kind: manim_2d
+    title: Central difference cancels linear error
+    duration_s: 20.0
+    speaker: host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Symmetric steps cancel the linear error
+    narration: "To approximate the first derivative at node i, a forward secant uses only the neighbor on the right and leaves a first-order error proportional to the spacing h. Taking a symmetric step both forward and backward cancels that linear error term, giving the central difference with second-order accuracy."
+    equation: D_0 u_i = \frac{u_{i+1} - u_{i-1}}{2h}
+    manim_scene: scenes/fdm_scenes.py:CentralStencilScene
+    zoom_pip: false
+  - id: s03_tridiagonal_bvp
+    kind: manim_2d
+    title: Curvature stencil builds a tridiagonal system
+    duration_s: 20.0
+    speaker: host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Local curvature builds a tridiagonal system
+    narration: "Applying differences twice gives the classic one, minus two, one curvature stencil. Writing that three-point rule at every interior node turns the differential equation into a sparse tridiagonal linear system, which the Thomas algorithm solves in linear time."
+    equation: D^{2} u_i = \frac{u_{i-1} - 2 u_i + u_{i+1}}{h^{2}}
+    manim_scene: scenes/fdm_scenes.py:TridiagonalBvpScene
+    zoom_pip: false
+  - id: s04_2d_compass
+    kind: manim_2d
+    title: Five-point stencil on a two-dimensional plate
+    duration_s: 20.0
+    speaker: host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Five neighbors couple every interior node
+    narration: "In two dimensions, the same idea combines horizontal and vertical second differences into the five-point compass stencil. Every interior temperature relaxes toward the average of its four compass neighbors plus local heating, driving the plate smoothly to steady state."
+    equation: -\nabla_h^{2} u_{i,j} = f_{i,j}
+    manim_scene: scenes/fdm_scenes.py:FivePointGridScene
+    zoom_pip: false
+  - id: s05_ftcs_stability
+    kind: manim_2d
+    title: Explicit time stepping hits the stability limit
+    duration_s: 22.0
+    speaker: host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Explicit steps fail above one half
+    narration: "When heat evolves in time, explicit marching updates each node directly from the previous step. That stays smooth only when the diffusion number r, alpha delta t over delta x squared, stays at or below one half. Push r slightly above one half, and the highest grid frequency flips sign and blows up into sawtooth waves."
+    equation: r = \frac{\alpha \Delta t}{\Delta x^{2}} \le \frac{1}{2}
+    manim_scene: scenes/fdm_scenes.py:ExplicitStabilityScene
+    zoom_pip: false
+  - id: s06_implicit_cfl
+    kind: manim_2d
+    title: Implicit damping and the wave CFL limit
+    duration_s: 22.0
+    speaker: host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Implicit updates damp every high frequency
+    narration: "Fourier stability analysis explains both the failure and the cure. While explicit stepping drops the amplification factor below minus one, implicit methods such as Backward Euler and Crank-Nicolson keep the amplification magnitude at or below one for any time step. The same Fourier lens governs wave advection through the Courant condition."
+    equation: '|G(\theta)| \le 1'
+    manim_scene: scenes/fdm_scenes.py:FourierStabilityScene
+    zoom_pip: false
+  - id: s07_cta
+    kind: manim_2d
+    title: Explore the interactive finite difference labs
+    duration_s: 15.0
+    speaker: host
+    voice_kind: cloned
+    voice_sources: [cloned]
+    beat_kind: standard
+    on_screen: Try the live interactive labs
+    narration: "Every stencil, tridiagonal solve, two-dimensional plate, and stability limit we just saw runs live in your browser. Open the interactive finite difference tool linked below to experiment with grid spacing and time steps yourself."
+    equation: ""
+    manim_scene: scenes/fdm_scenes.py:InteractiveToolCtaScene
+    zoom_pip: false

@@ -184,10 +184,52 @@ def test_timeline_helper_clamps_scale_to_range(tmp_path):
 def test_manim_runner_enforces_latex_tex_not_pango_text():
     from pathlib import Path
     from scivid.manim_runner import _escape_latex_text
-    from scivid.voice import EdgeTtsVoice, load_voice_backend
+    from scivid.voice import EdgeTtsVoice, F5TtsVoice, PrebuiltVoice, load_voice_backend
 
     src = (Path(__file__).resolve().parents[1] / "src" / "scivid" / "manim_runner.py").read_text(encoding="utf-8")
     assert "manim.Text(" not in src
     assert "manim.Tex(" in src
     assert _escape_latex_text("100% H_2 & O") == r"100\% H\_2 \& O"
     assert isinstance(load_voice_backend("edge_tts"), EdgeTtsVoice)
+    assert isinstance(load_voice_backend("f5_tts"), F5TtsVoice)
+    assert isinstance(load_voice_backend("prebuilt"), PrebuiltVoice)
+
+
+def test_f5_tts_voice_resolves_sidecar_and_validates_inputs(tmp_path):
+    from scivid.cli import SciVidCLI
+    from scivid.voice import F5TtsVoice, PrebuiltVoice
+
+    ref_wav = tmp_path / "speaker_ref.wav"
+    ref_wav.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+    ref_txt = tmp_path / "speaker_ref.txt"
+    ref_txt.write_text("Hello world sample sentence.\n", encoding="utf-8")
+
+    backend = F5TtsVoice(ref_audio=str(ref_wav), speed=0.95)
+    resolved_audio, resolved_text = backend.resolve_reference(speaker="host")
+    assert resolved_audio == ref_wav
+    assert resolved_text == "Hello world sample sentence."
+
+    with pytest.raises(ValueError, match="voice reference clip is required"):
+        F5TtsVoice(ref_audio="").resolve_reference()
+    with pytest.raises(ValueError, match="missing voice reference clip"):
+        F5TtsVoice(ref_audio=str(tmp_path / "missing.wav")).resolve_reference()
+    with pytest.raises(ValueError, match="real human voice and cloned voice"):
+        backend.synthesize(
+            "test", 3.0, tmp_path / "out.wav",
+            voice_kind="cloned", voice_sources=("human", "cloned"))
+
+    pre_dir = tmp_path / "pre"
+    pre_dir.mkdir()
+    src_wav = pre_dir / "s01_voice.wav"
+    src_wav.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+    out_wav = tmp_path / "dst" / "s01_voice.wav"
+    prebuilt = PrebuiltVoice(voice_dir=str(pre_dir))
+    res = prebuilt.synthesize("hello", 2.0, out_wav, voice_kind="cloned", voice_sources=("cloned",))
+    assert out_wav.is_file()
+    assert res["backend"] == "prebuilt"
+
+    parsed = SciVidCLI(["voice", "video.yaml", "--voice", "f5_tts", "--voice-ref", str(ref_wav)]).parser.parse_args(
+        ["voice", "video.yaml", "--voice", "f5_tts", "--voice-ref", str(ref_wav)])
+    assert parsed.command == "voice"
+    assert parsed.voice == "f5_tts"
+    assert parsed.voice_ref == str(ref_wav)

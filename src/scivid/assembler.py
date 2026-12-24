@@ -10,13 +10,15 @@ from scivid.voice import SilentPlaceholderVoice, load_voice_backend, reject_mixe
 
 class MasterAssembler:
     def __init__(self, manifest, profile="master", burn_subtitles=None,
-                 voice_backend="silent", fit_voice=False):
+                 voice_backend="silent", fit_voice=False, voice_options=None):
         self.manifest = manifest
         self.profile = load_profile(profile) if isinstance(profile, str) else profile
         self.theme = load_theme(manifest.theme)
         self.burn_subtitles = manifest.burn_subtitles if burn_subtitles is None else bool(burn_subtitles)
         self.voice_backend = str(voice_backend or "silent")
         self.fit_voice = bool(fit_voice)
+        self.voice_options = dict(voice_options or {})
+        self._voice_engine = None
         self.project_dir = Path(manifest.project_dir)
         self.build_dir = self.project_dir / "build"
         self.normalizer = ClipNormalizer(
@@ -26,6 +28,25 @@ class MasterAssembler:
         self.transition_s = float(manifest.transition_s)
         if self.transition_s < 0.0:
             raise ValueError("transition_s must be >= 0")
+
+    def synthesize_voices(self, pad_s=1.4, min_duration_s=5.0):
+        self.build_dir.mkdir(parents=True, exist_ok=True)
+        work = self.build_dir / "scenes"
+        work.mkdir(parents=True, exist_ok=True)
+        cues = []
+        cursor = 0.0
+        for scene in self.manifest.scenes:
+            reject_mixed_voice(scene.voice_kind, scene.voice_sources)
+            wav, speech_dur = self._synthesize_scene_voice(scene, scene.duration_s, work)
+            duration = max(float(min_duration_s), float(speech_dur) + float(pad_s))
+            cues.append(TimelineCue(
+                cue_id=scene.id, duration_s=duration, start_s=cursor,
+                end_s=cursor + duration, speaker=scene.speaker,
+                clip_path="", retake_selected="take_1"))
+            cursor += duration
+        timeline = Timeline(cues)
+        timeline.save(self.build_dir / "timeline.json")
+        return timeline
 
     def build(self, dry_fallback=False):
         self.build_dir.mkdir(parents=True, exist_ok=True)
@@ -39,6 +60,11 @@ class MasterAssembler:
             clip = self.prepare_scene(scene, timeline, dry_fallback=dry_fallback)
             scene_clips.append(clip)
         self.write_status("running", 0.80, "", "join scenes")
+        cursor = 0.0
+        for cue in timeline.cues:
+            cue.start_s = cursor
+            cue.end_s = cursor + float(cue.duration_s)
+            cursor = cue.end_s
         joined = self.build_dir / f"{self.profile.name}_joined.mp4"
         self.join_scenes(scene_clips, joined)
         srt_path, ass_path = self.write_subtitles(timeline)
@@ -83,9 +109,11 @@ class MasterAssembler:
         if self.voice_backend != "silent" and not self._is_human_zoom_clip(scene, raw):
             voice_wav, speech_dur = self._synthesize_scene_voice(scene, duration, work)
             if self.fit_voice:
-                duration = max(5.0, speech_dur + 1.2)
+                duration = max(5.0, speech_dur + 1.4)
             else:
-                duration = max(duration, speech_dur + 0.8)
+                duration = max(duration, speech_dur + 1.0)
+        if cue is not None:
+            cue.duration_s = float(duration)
         if raw is None:
             if not dry_fallback and (scene.kind.startswith("manim") or scene.kind == "slide_zoom"):
                 try:
@@ -214,10 +242,11 @@ class MasterAssembler:
             return False
 
     def _synthesize_scene_voice(self, scene, duration, work):
-        backend = load_voice_backend(self.voice_backend)
+        if self._voice_engine is None:
+            self._voice_engine = load_voice_backend(self.voice_backend, **self.voice_options)
         wav = work / f"{scene.id}_voice.wav"
         spoken = scene.narration or scene.on_screen or scene.title
-        backend.synthesize(
+        self._voice_engine.synthesize(
             spoken, duration, wav, speaker=scene.speaker,
             voice_kind=scene.voice_kind, voice_sources=scene.voice_sources,
             allow_preview_human=True)
@@ -225,9 +254,11 @@ class MasterAssembler:
         return wav, speech_dur
 
     def _mux_voice(self, video_src, voice_wav, dst, duration):
+        lead_ms = 350
         cmd = [
             self.ffmpeg, "-y", "-i", str(video_src), "-i", str(voice_wav),
-            "-filter_complex", f"[1:a]aresample={AUDIO_RATE},apad[aout]",
+            "-filter_complex",
+            f"[1:a]aresample={AUDIO_RATE},adelay={lead_ms}|{lead_ms},apad[aout]",
             "-map", "0:v:0", "-map", "[aout]",
             "-c:v", "copy", "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
             "-t", f"{float(duration):.4f}", "-movflags", "+faststart", str(dst)]

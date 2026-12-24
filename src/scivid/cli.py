@@ -81,6 +81,23 @@ class SciVidCLI:
         DeckBuilder(manifest, _load_theme(manifest.theme)).build()
         return 0
 
+    def cmd_voice(self, args):
+        manifest = ManifestLoader(args.manifest).load()
+        issues = BeatLinter().lint(manifest)
+        if not BeatLinter().passed(issues):
+            for line in BeatLinter().report_lines(issues):
+                print(line)
+            raise ValueError("lint failed")
+        voice_options = {
+            "ref_audio": args.voice_ref,
+            "ref_text": args.voice_ref_text,
+            "speed": args.voice_speed,
+            "voice_dir": args.voice_dir}
+        MasterAssembler(
+            manifest, profile="proxy", voice_backend=args.voice,
+            fit_voice=True, voice_options=voice_options).synthesize_voices()
+        return 0
+
     def cmd_build(self, args):
         manifest = ManifestLoader(args.manifest).load()
         issues = BeatLinter().lint(manifest)
@@ -88,9 +105,15 @@ class SciVidCLI:
             for line in BeatLinter().report_lines(issues):
                 print(line)
             raise ValueError("lint failed")
+        voice_options = {
+            "ref_audio": args.voice_ref,
+            "ref_text": args.voice_ref_text,
+            "speed": args.voice_speed,
+            "voice_dir": args.voice_dir}
         MasterAssembler(
             manifest, profile=args.profile, voice_backend=args.voice,
-            fit_voice=args.fit_voice).build(dry_fallback=args.dry_fallback)
+            fit_voice=args.fit_voice, voice_options=voice_options).build(
+            dry_fallback=args.dry_fallback)
         return 0
 
     def cmd_package(self, args):
@@ -144,10 +167,24 @@ class SciVidCLI:
         decks = sub.add_parser("decks", help="build slide decks for slide_zoom scenes")
         decks.add_argument("manifest")
 
+        voice_choices = ("silent", "edge_tts", "kokoro", "api", "f5_tts", "prebuilt")
+
+        voice = sub.add_parser("voice", help="synthesize scene voice clips and write timeline.json")
+        voice.add_argument("manifest")
+        voice.add_argument("--voice", default="f5_tts", choices=voice_choices)
+        voice.add_argument("--voice-ref", default="")
+        voice.add_argument("--voice-ref-text", default="")
+        voice.add_argument("--voice-speed", type=float, default=None)
+        voice.add_argument("--voice-dir", default="")
+
         build = sub.add_parser("build", help="assemble proxy or master video")
         build.add_argument("manifest")
         build.add_argument("--profile", default="proxy", choices=("proxy", "master", "uhd", "4k"))
-        build.add_argument("--voice", default="silent", choices=("silent", "edge_tts", "kokoro", "api"))
+        build.add_argument("--voice", default="silent", choices=voice_choices)
+        build.add_argument("--voice-ref", default="")
+        build.add_argument("--voice-ref-text", default="")
+        build.add_argument("--voice-speed", type=float, default=None)
+        build.add_argument("--voice-dir", default="")
         build.add_argument("--fit-voice", action="store_true")
         build.add_argument("--dry-fallback", action="store_true")
 
