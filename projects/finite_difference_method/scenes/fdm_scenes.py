@@ -458,7 +458,7 @@ class RodDiscretizationScene(SciVid3DScene):
         self._used_s += 0.75
         self.play_for_beat(3, FadeIn(framed_ax), Transform(curtain[1], curve), frac=0.52)
         self.play_for_beat(3, Create(stems), FadeIn(samples), FadeIn(brace), FadeIn(h_lab), frac=0.72)
-        self.play_for_beat(3, FadeIn(ui_lab), Indicate(samples[2], color=self.highlight()), frac=0.88)
+        self.play_for_beat(3, FadeIn(ui_lab), Indicate(samples[2], color=self.highlight()), frac=0.84)
 
         # Clean 2-phase outgoing bridge: (a) clear stems/other dots FIRST, (b) unobstructed glide to Scene 2 anchor!
         keep_dot = samples[2]
@@ -467,7 +467,7 @@ class RodDiscretizationScene(SciVid3DScene):
         bridge_curve = bridge_ax.plot(_rod_temp, x_range=[0.0, 1.0], color=self.accent(), stroke_width=4.2)
         bridge_dot = Dot(bridge_ax.c2p(0.25, _rod_temp(0.25)), radius=0.095, color=self.highlight())
 
-        t_end = self.cue_seconds() - 0.25
+        t_end = self.cue_seconds() - 0.10
         self.play_to(
             max(self._used_s + 0.30, t_end - 0.62),
             FadeOut(headline), FadeOut(pde), FadeOut(stems), FadeOut(other_dots),
@@ -621,7 +621,7 @@ class CentralStencilScene(SciVidScene):
         xs = [-5.5 + 0.92 * k for k in range(6)]
         b_wire, b_dots, b_box = _make_bridge_chain(self, xs, y_pos=0.55, bracket_center_idx=1)
 
-        t_end = self.cue_seconds() - 0.25
+        t_end = self.cue_seconds() - 0.10
         self.play_to(
             max(self._used_s + 0.30, t_end - 0.58),
             FadeOut(headline), FadeOut(framed_full), FadeOut(curve_full),
@@ -822,7 +822,7 @@ class TridiagonalBvpScene(SciVidScene):
             Line(top_pts[i], top_pts[i + 1], color=self.highlight(), stroke_width=3.2)
             for i in range(len(top_pts) - 1)
         ])
-        self.play_for_beat(3, Create(profile), frac=0.88)
+        self.play_for_beat(3, Create(profile), frac=0.84)
 
         # Clean 2-phase outgoing bridge: (a) clear matrix/bars/eq FIRST, (b) glide chain cleanly to Scene 4!
         xs_s4 = [-2.35 + (k - 2.5) * (2.85 / 5.0) for k in range(6)]
@@ -832,7 +832,7 @@ class TridiagonalBvpScene(SciVidScene):
             *[m for rg in row_groups for m in rg if m not in diag_vals],
         )
 
-        t_end = self.cue_seconds() - 0.25
+        t_end = self.cue_seconds() - 0.10
         self.play_to(
             max(self._used_s + 0.30, t_end - 0.58),
             FadeOut(headline), FadeOut(eq), FadeOut(grid_cells), FadeOut(brackets),
@@ -1048,8 +1048,8 @@ class FivePointGridScene(SciVid3DScene):
             x_values=x_ftcs, y_values=h_ok[0],
             add_vertex_dots=False, line_color=self.accent(), stroke_width=4.2)
 
-        t_end = self.cue_seconds() - 0.25
-        rem = max(0.95, t_end - self._used_s)
+        t_end = self.cue_seconds() - 0.10
+        rem = max(0.85, t_end - self._used_s)
         t_pitch = 0.48 * rem
         self.move_camera(
             phi=0 * DEGREES, theta=-90 * DEGREES, run_time=t_pitch,
@@ -1100,24 +1100,17 @@ class ExplicitStabilityScene(SciVid3DScene):
         headline.set_opacity(0.0)
         self.add_fixed_in_frame_mobjects(headline)
 
-        # Beat 0: Fast crisp split into twin framed 1D pulses + governing PDE u_t = alpha u_xx!
+        # Beat 0: Keep single metal bar centered during "we go back to our metal bar", write u_t = alpha u_xx,
+        # and step the 1D curve forward on "finding each point from the moment before"!
         cL = np.array([-3.35, -0.05, 0.0])
         cR = np.array([+3.35, -0.05, 0.0])
         side = 2.80
-        ax_L = Axes(
-            x_range=[0.0, 1.0, 0.5], y_range=[-1.15, 1.25, 1.0],
-            x_length=side, y_length=side * 0.85,
-            axis_config={"color": self.ink(), "stroke_width": 0.0, "include_numbers": False,
-                         "include_tip": False, "include_ticks": False})
-        ax_R = ax_L.copy()
-        ax_L.move_to(cL)
-        ax_R.move_to(cR)
-        fr_L = _frame_axes(self, ax_L, (0.0, 1.0), (-1.15, 1.25), stroke_width=1.8)
-        fr_R = _frame_axes(self, ax_R, (0.0, 1.0), (-1.15, 1.25), stroke_width=1.8)
-        z_L = Line(ax_L.c2p(0.0, 0.0), ax_L.c2p(1.0, 0.0), color=self.ink(), stroke_width=1.1, stroke_opacity=0.40)
-        z_R = Line(ax_R.c2p(0.0, 0.0), ax_R.c2p(1.0, 0.0), color=self.ink(), stroke_width=1.1, stroke_opacity=0.40)
-        p_L = ax_L.plot_line_graph(x_values=x_vals, y_values=hist_ok[0], add_vertex_dots=False, line_color=self.accent(), stroke_width=4.0)
-        p_R = ax_R.plot_line_graph(x_values=x_vals, y_values=hist_bad[0], add_vertex_dots=False, line_color=self.accent_alt(), stroke_width=4.0)
+        pulse_step1 = ax_mid.plot_line_graph(
+            x_values=x_vals, y_values=hist_ok[3],
+            add_vertex_dots=False, line_color=self.accent(), stroke_width=4.2)
+        pulse_step2 = ax_mid.plot_line_graph(
+            x_values=x_vals, y_values=hist_ok[6],
+            add_vertex_dots=False, line_color=self.accent(), stroke_width=4.2)
 
         pde_t = MathTex(r"u_t", r"=", r"\alpha\,u_{xx}", font_size=self.font_size, color=self.ink())
         pde_t[0].set_color(self.highlight())
@@ -1125,13 +1118,13 @@ class ExplicitStabilityScene(SciVid3DScene):
         pde_t.to_edge(DOWN, buff=0.46)
 
         b0_s, _ = self.beat_window(0)
-        self.play_to(
-            b0_s + 1.10, headline.animate.set_opacity(1.0),
-            Transform(fr_mid, fr_L), Transform(z_mid, z_L), Transform(pulse_mid, p_L),
-            FadeIn(fr_R), FadeIn(z_R), FadeIn(p_R))
+        self.play_to(b0_s + 0.90, headline.animate.set_opacity(1.0))
         self.add_fixed_in_frame_mobjects(pde_t)
-        self.play_for_beat(0, Write(pde_t), frac=0.72)
-        self.play_for_beat(0, Indicate(pde_t[0], color=self.highlight()), Indicate(pde_t[2], color=self.accent()), frac=1.00)
+        self.play_for_beat(0, Write(pde_t), frac=0.58)
+        self.play_for_beat(
+            0, Indicate(pde_t[0], color=self.highlight()), Indicate(pde_t[2], color=self.accent()),
+            Transform(pulse_mid, pulse_step1), frac=0.80)
+        self.play_for_beat(0, Transform(pulse_mid, pulse_step2), frac=1.00)
 
         # Beat 1: Pitch to twin 1:1:1 3D cubes WITH live t=0 initial curves + x/t labels + unified h equation!
         eq = MathTex(
@@ -1220,7 +1213,6 @@ class ExplicitStabilityScene(SciVid3DScene):
         self.move_camera(
             phi=62 * DEGREES, theta=-90 * DEGREES, run_time=0.90,
             added_anims=[FadeOut(fr_mid), FadeOut(z_mid), FadeOut(pulse_mid),
-                         FadeOut(fr_R), FadeOut(z_R), FadeOut(p_R),
                          FadeIn(cube_L), FadeIn(cube_R), FadeIn(init_L), FadeIn(init_R),
                          x_ax_lab.animate.set_opacity(1.0), t_ax_lab.animate.set_opacity(1.0)])
         self._used_s += 0.90
@@ -1273,7 +1265,7 @@ class ExplicitStabilityScene(SciVid3DScene):
         surf_R_body, front_zig = surf_R[0], surf_R[1]
         self.remove(surf_R)
         self.add(surf_R_body, front_zig)
-        t_end = self.cue_seconds() - 0.25
+        t_end = self.cue_seconds() - 0.10
         rem = max(0.85, t_end - self._used_s)
         t_pitch = 0.55 * rem
         self.move_camera(
@@ -1368,15 +1360,15 @@ class FourierStabilityScene(SciVidScene):
         nyquist_ring.set_fill(ManimColor(self.tokens["bg"]), opacity=1.0)
         nyquist_ring.move_to(axes.c2p(math.pi, 1.0 - 4.0 * 0.60))
 
-        # Beat 0: Fast crisp 1.1s reveal of framed G(theta) plot + sawtooth morph to Nyquist marker!
+        # Beat 0: Crisp reveal of framed G(theta) plot, highlight smooth theta=0, then collapse sawtooth right on "sharpest zigzag at pi"!
         b0_s, _ = self.beat_window(0)
         self.play_to(
-            b0_s + 1.15, FadeIn(headline), FadeIn(frame), FadeIn(safe_band), FadeIn(danger_band),
+            b0_s + 1.05, FadeIn(headline), FadeIn(frame), FadeIn(safe_band), FadeIn(danger_band),
             FadeIn(zero_line), FadeIn(bound_hi), FadeIn(bound_lo), FadeIn(ticks),
             FadeIn(tick_p1), FadeIn(tick_m1), FadeIn(y_lab),
             FadeIn(tick_0), FadeIn(x_lab), FadeIn(tick_pi), FadeIn(r_tag))
-        self.play_for_beat(0, Transform(saw_wave, nyquist_ring), frac=0.72)
-        self.play_for_beat(0, Indicate(tick_0, color=self.ink()), Indicate(tick_pi, color=self.accent_alt()), frac=1.00)
+        self.play_for_beat(0, Indicate(x_lab, color=self.highlight()), Indicate(tick_0, color=self.ink()), frac=0.68)
+        self.play_for_beat(0, Transform(saw_wave, nyquist_ring), Indicate(tick_pi, color=self.accent_alt()), frac=0.96)
 
         def _build_explicit(rv):
             # Inset clip strictly inside bottom spine (-1.522 vs -1.55) so stroke never pokes below white frame!
@@ -1398,7 +1390,7 @@ class FourierStabilityScene(SciVidScene):
                 / (1.0 + 2.0 * rv * (math.sin(th / 2.0) ** 2)),
                 x_range=[0.0, math.pi], color=self.highlight(), stroke_width=4.5, z_index=4)
 
-        # Beat 1: Explicit curve plunges into coral danger zone below -1 through Nyquist marker!
+        # Beat 1: Highlight G(theta) on "growth factor G of theta", then reveal Explicit legend & curve right on "explicit steps drop below minus one"!
         g_ex = _build_explicit(0.60)
         lab_be = _legend_entry(self, "Backward Euler", self.accent())
         lab_cn = _legend_entry(self, "Crank-Nicolson", self.highlight())
@@ -1407,9 +1399,8 @@ class FourierStabilityScene(SciVidScene):
         col = VGroup(lab_be, lab_cn, lab_ex, eq).arrange(DOWN, aligned_edge=LEFT, buff=0.46)
         col.move_to([4.05, -0.15, 0.0])
 
-        b1_s, _ = self.beat_window(1)
-        self.play_to(b1_s + 0.95, FadeIn(lab_ex))
-        self.play_for_beat(1, Create(g_ex), frac=0.72)
+        self.play_for_beat(1, Indicate(y_lab, color=self.highlight()), frac=0.34)
+        self.play_for_beat(1, FadeIn(lab_ex), Create(g_ex), frac=0.78)
         self.play_for_beat(1, Indicate(saw_wave, color=self.highlight()), frac=1.00)
 
         # Beat 2: Backward Euler introduced in sync with narration!
@@ -1463,7 +1454,7 @@ class FourierStabilityScene(SciVidScene):
 
         # Clean 2-phase outgoing bridge: (a) clear ALL legend/text FIRST, (b) unobstructed 1-to-1 glide to Tile 4!
         tile4 = _make_mini_stability_tile(self, center=(4.50, 1.75, 0.0), r_val=0.60)
-        t_end = self.cue_seconds() - 0.25
+        t_end = self.cue_seconds() - 0.10
         self.play_to(
             max(self._used_s + 0.30, t_end - 0.62),
             FadeOut(headline), FadeOut(col), FadeOut(r_tag_back),

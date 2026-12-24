@@ -258,7 +258,7 @@ def test_sentence_beats_write_exact_timings_json(tmp_path):
     assert beats_json.is_file()
     payload = json.loads(beats_json.read_text(encoding="utf-8"))
     assert len(payload["beats"]) == 2
-    assert payload["beats"][0]["start_s"] == pytest.approx(0.25, abs=0.02)
+    assert payload["beats"][0]["start_s"] == pytest.approx(0.14, abs=0.02)
     assert payload["beats"][1]["start_s"] > payload["beats"][0]["end_s"]
     assert tl.cue("s01_intro").duration_s > 4.0
     srt_path, _ = asm.write_subtitles(tl)
@@ -273,7 +273,7 @@ def test_scientific_tts_pronunciation_normalization():
     spoken = "Backward Euler, Fourier, and Crank-Nicolson solve matrix A and u sub x x with step h for Cauchy."
     out = _pronounce_for_tts(spoken)
     assert "Oy-ler" in out
-    assert "For-ee-ay" in out
+    assert "Fourier" in out
     assert "Crank Nicholson" in out
     assert "matrix Ay" in out
     assert "u sub double x" in out
@@ -302,3 +302,60 @@ def test_caption_wrapper_respects_phrase_boundaries_and_two_line_limit():
             assert len(lines) <= 2
             assert all(len(line) <= 44 for line in lines)
             assert not lines[0].endswith((" blow", " each", " tridiagonal", " sub", " matrix", " the", " delta", " Backward", " two"))
+
+
+def test_compress_internal_pauses_shortens_long_mid_beat_silence(tmp_path):
+    import numpy as np
+    import wave
+    from scivid.voice import compress_internal_pauses
+
+    sr = 48000
+    t = np.linspace(0.0, 0.30, int(0.30 * sr), endpoint=False)
+    tone = (0.25 * np.sin(2.0 * np.pi * 220.0 * t)).astype(np.float32)
+    silence = np.zeros(int(0.45 * sr), dtype=np.float32)
+    mono = np.concatenate([tone, silence, tone])
+    stereo = np.stack([mono, mono], axis=1)
+    pcm = np.clip(stereo * 32767.0, -32768, 32767).astype(np.int16)
+    wav_path = tmp_path / "laggy.wav"
+    with wave.open(str(wav_path), "wb") as handle:
+        handle.setnchannels(2)
+        handle.setsampwidth(2)
+        handle.setframerate(sr)
+        handle.writeframes(pcm.tobytes())
+
+    n_fixed = compress_internal_pauses(wav_path, max_pause_s=0.19, keep_pause_s=0.135)
+    assert n_fixed == 1
+    with wave.open(str(wav_path), "rb") as handle:
+        dur_after = handle.getnframes() / float(handle.getframerate())
+    # Original was 1.05s (0.30 + 0.45 + 0.30); compressed should be ~0.735s
+    assert 0.70 <= dur_after <= 0.78
+
+
+@needs_ffmpeg
+def test_concat_copy_produces_zero_start_offset_and_matched_av_duration(tmp_path):
+    from scivid.assembler import MasterAssembler
+    from scivid.manifest import SceneSpec, VideoManifest
+
+    proj = tmp_path / "join_sync"
+    proj.mkdir()
+    c1 = _tone_clip(proj / "c1.mp4", width=640, height=360, fps=60, duration=1.5, color="black")
+    c2 = _tone_clip(proj / "c2.mp4", width=640, height=360, fps=60, duration=1.5, color="blue")
+    scene = SceneSpec(
+        id="s01", kind="manim_2d", title="One", duration_s=3.0,
+        speaker="host", voice_kind="cloned", voice_sources=("cloned",),
+        on_screen="Simple line", beats=("Simple line.",))
+    manifest = VideoManifest(
+        slug="join_sync", title="Join Sync", mode="solo",
+        voice_mode="cloned", theme="slate_3b1b", scenes=(scene,),
+        path=str(proj / "video.yaml"))
+    asm = MasterAssembler(manifest, profile="proxy", voice_backend="silent")
+    asm.build_dir.mkdir(parents=True, exist_ok=True)
+    out = proj / "joined.mp4"
+    asm._concat_copy([c1, c2], out)
+    res = subprocess.run(
+        [FFPROBE, "-v", "error", "-show_entries", "stream=codec_type,start_time,duration", "-of", "json", str(out)],
+        check=True, capture_output=True, text=True)
+    streams = {s["codec_type"]: s for s in json.loads(res.stdout)["streams"]}
+    assert float(streams["video"]["start_time"]) == pytest.approx(0.0, abs=0.005)
+    assert float(streams["audio"]["start_time"]) == pytest.approx(0.0, abs=0.005)
+    assert abs(float(streams["video"]["duration"]) - float(streams["audio"]["duration"])) < 0.04

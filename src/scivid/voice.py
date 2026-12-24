@@ -200,7 +200,6 @@ class EdgeTtsVoice(VoiceBackend):
 _SCIENTIFIC_TTS_PRONUNCIATION = (
     (r"\bEuler\b", "Oy-ler"),
     (r"\bCrank-Nicolson\b", "Crank Nicholson"),
-    (r"\bFourier\b", "For-ee-ay"),
     (r"\bDirichlet\b", "Deer-ee-shlay"),
     (r"\bNeumann\b", "Noy-mahn"),
     (r"\bCauchy\b", "Co-shee"),
@@ -217,13 +216,13 @@ def _pronounce_for_tts(text):
     return out
 
 
-def _trim_wav_silence(wav_path, ffmpeg_bin=None, threshold_db="-45dB"):
+def _trim_wav_silence(wav_path, ffmpeg_bin=None, threshold_db="-48dB"):
     ffmpeg = ffmpeg_bin or shutil.which("ffmpeg")
     wav_path = Path(wav_path)
     if not ffmpeg or not wav_path.is_file():
         return wav_path
     tmp = wav_path.with_name(wav_path.stem + "_trim.wav")
-    # Trim leading & trailing silence cleanly while keeping a 20ms smooth ramp
+    # Trim leading & trailing silence cleanly while keeping a 15ms smooth ramp
     filt = (
         f"silenceremove=start_periods=1:start_duration=0.02:start_threshold={threshold_db},"
         f"areverse,"
@@ -240,6 +239,70 @@ def _trim_wav_silence(wav_path, ffmpeg_bin=None, threshold_db="-45dB"):
     elif tmp.is_file():
         tmp.unlink()
     return wav_path
+
+
+def compress_internal_pauses(wav_path, max_pause_s=0.19, keep_pause_s=0.135, thresh_db=-36.0):
+    """Shorten any internal mid-sentence silence longer than max_pause_s down to keep_pause_s."""
+    wav_path = Path(wav_path)
+    if not wav_path.is_file():
+        return 0
+    try:
+        import numpy as np
+    except ImportError:
+        return 0
+    with wave.open(str(wav_path), "rb") as handle:
+        sr = handle.getframerate()
+        ch = handle.getnchannels()
+        sw = handle.getsampwidth()
+        n_frames = handle.getnframes()
+        if sw != 2 or n_frames <= 0:
+            return 0
+        raw = np.frombuffer(handle.readframes(n_frames), dtype=np.int16).reshape(-1, ch).astype(np.float32) / 32768.0
+    mono = raw.mean(axis=1)
+    win = max(1, int(0.01 * sr))
+    n_win = len(mono) // win
+    if n_win < 12:
+        return 0
+    rms = np.sqrt((mono[: n_win * win].reshape(n_win, win) ** 2).mean(axis=1) + 1e-12)
+    silent = (20.0 * np.log10(rms)) < float(thresh_db)
+    runs = []
+    idx = 5
+    while idx < n_win - 5:
+        if silent[idx]:
+            end = idx
+            while end < n_win - 5 and silent[end]:
+                end += 1
+            if (end - idx) * 0.01 > float(max_pause_s):
+                runs.append((idx * win, end * win))
+            idx = end
+        else:
+            idx += 1
+    if not runs:
+        return 0
+    keep_samp = max(1, int(float(keep_pause_s) * sr))
+    xfade = max(1, int(0.015 * sr))
+    chunks = []
+    prev = 0
+    for start_s, end_s in runs:
+        left_end = start_s + keep_samp // 2
+        right_start = end_s - (keep_samp - keep_samp // 2)
+        if right_start <= left_end + xfade:
+            continue
+        chunks.append(raw[prev:left_end])
+        ramp = np.linspace(0.0, 1.0, xfade, dtype=np.float32)[:, None]
+        if left_end + xfade <= len(raw) and right_start >= xfade:
+            blend = raw[left_end : left_end + xfade] * (1.0 - ramp) + raw[right_start - xfade : right_start] * ramp
+            chunks.append(blend)
+        prev = right_start
+    chunks.append(raw[prev:])
+    out = np.concatenate(chunks, axis=0)
+    pcm = np.clip(out * 32767.0, -32768, 32767).astype(np.int16)
+    with wave.open(str(wav_path), "wb") as handle:
+        handle.setnchannels(ch)
+        handle.setsampwidth(sw)
+        handle.setframerate(sr)
+        handle.writeframes(pcm.tobytes())
+    return len(runs)
 
 
 def _resolve_ref_text(ref_audio, ref_text=""):
@@ -259,15 +322,16 @@ class F5TtsVoice(VoiceBackend):
     name = "f5_tts"
 
     def __init__(self, ref_audio=None, ref_text=None, speed=None, model_type=None,
-                 nfe_step=32, remove_silence=False, device=None):
+                 nfe_step=48, cfg_strength=2.4, remove_silence=False, device=None):
         self.ref_audio = ref_audio or os.environ.get("SCIVID_VOICE_REF", "")
         self.ref_text = "" if ref_text is None else str(ref_text)
-        raw_speed = os.environ.get("SCIVID_VOICE_SPEED", "1.0") if speed is None else speed
+        raw_speed = os.environ.get("SCIVID_VOICE_SPEED", "0.88") if speed is None else speed
         self.speed = float(raw_speed)
         if not (0.5 <= self.speed <= 1.8):
             raise ValueError("voice speed must sit between 0.5 and 1.8")
         self.model_type = str(model_type or os.environ.get("SCIVID_F5_MODEL", "F5TTS_v1_Base"))
         self.nfe_step = int(nfe_step)
+        self.cfg_strength = float(cfg_strength)
         self.remove_silence = bool(remove_silence)
         self.device = device or os.environ.get("SCIVID_VOICE_DEVICE") or None
         self._engine = None
@@ -310,6 +374,7 @@ class F5TtsVoice(VoiceBackend):
             gen_text=tts_text,
             file_wave=str(raw_wav),
             speed=self.speed,
+            cfg_strength=self.cfg_strength,
             nfe_step=self.nfe_step,
             remove_silence=self.remove_silence)
         if not raw_wav.is_file() or raw_wav.stat().st_size <= 44:
@@ -325,6 +390,7 @@ class F5TtsVoice(VoiceBackend):
             if result.returncode != 0:
                 raise ValueError(result.stderr[-2000:] or "ffmpeg f5_tts conversion failed")
             _trim_wav_silence(out_wav, ffmpeg_bin=ffmpeg)
+            compress_internal_pauses(out_wav)
         else:
             shutil.move(str(raw_wav), str(out_wav))
         print(f"---> saved data: {out_wav}")
@@ -373,7 +439,7 @@ def load_voice_backend(name, **kwargs):
     cls = table[name]
     clean = {k: v for k, v in kwargs.items() if v is not None and v != ""}
     if cls is F5TtsVoice:
-        allowed = {k: v for k, v in clean.items() if k in ("ref_audio", "ref_text", "speed", "model_type", "nfe_step", "remove_silence", "device")}
+        allowed = {k: v for k, v in clean.items() if k in ("ref_audio", "ref_text", "speed", "model_type", "nfe_step", "cfg_strength", "remove_silence", "device")}
         return cls(**allowed)
     if cls is PrebuiltVoice:
         allowed = {k: v for k, v in clean.items() if k in ("voice_dir",)}

@@ -8,6 +8,12 @@ from scivid.themes import load_theme
 from scivid.voice import SilentPlaceholderVoice, load_voice_backend, reject_mixed_voice
 
 
+DEFAULT_LEAD_S = 0.14
+DEFAULT_BEAT_GAP_S = 0.28
+DEFAULT_TAIL_PAD_S = 0.32
+DEFAULT_OUTRO_TAIL_PAD_S = 0.55
+
+
 class MasterAssembler:
     def __init__(self, manifest, profile="master", burn_subtitles=None,
                  voice_backend="silent", fit_voice=False, voice_options=None):
@@ -29,16 +35,24 @@ class MasterAssembler:
         if self.transition_s < 0.0:
             raise ValueError("transition_s must be >= 0")
 
-    def synthesize_voices(self, pad_s=0.95, min_duration_s=5.0):
+    def synthesize_voices(self, pad_s=None, min_duration_s=5.0,
+                          lead_s=DEFAULT_LEAD_S, beat_gap_s=DEFAULT_BEAT_GAP_S):
         self.build_dir.mkdir(parents=True, exist_ok=True)
         work = self.build_dir / "scenes"
         work.mkdir(parents=True, exist_ok=True)
         cues = []
         cursor = 0.0
-        for scene in self.manifest.scenes:
+        last_idx = len(self.manifest.scenes) - 1
+        for idx, scene in enumerate(self.manifest.scenes):
             reject_mixed_voice(scene.voice_kind, scene.voice_sources)
-            wav, speech_dur = self._synthesize_scene_voice(scene, scene.duration_s, work)
-            duration = max(float(min_duration_s), float(speech_dur) + float(pad_s))
+            wav, speech_dur = self._synthesize_scene_voice(
+                scene, scene.duration_s, work, lead_s=lead_s, beat_gap_s=beat_gap_s)
+            if pad_s is not None:
+                total_pad = float(pad_s)
+            else:
+                tail = DEFAULT_OUTRO_TAIL_PAD_S if idx == last_idx else DEFAULT_TAIL_PAD_S
+                total_pad = float(lead_s) + float(tail)
+            duration = max(float(min_duration_s), float(speech_dur) + total_pad)
             cues.append(TimelineCue(
                 cue_id=scene.id, duration_s=duration, start_s=cursor,
                 end_s=cursor + duration, speaker=scene.speaker,
@@ -112,12 +126,15 @@ class MasterAssembler:
         work = self.build_dir / "scenes"
         work.mkdir(parents=True, exist_ok=True)
         voice_wav = None
+        is_last_scene = bool(self.manifest.scenes and self.manifest.scenes[-1].id == scene.id)
         if self.voice_backend != "silent" and not self._is_human_zoom_clip(scene, raw):
             voice_wav, speech_dur = self._synthesize_scene_voice(scene, duration, work)
+            tail_pad = DEFAULT_OUTRO_TAIL_PAD_S if is_last_scene else DEFAULT_TAIL_PAD_S
+            lead_s = self._scene_lead_s(scene, work)
             if self.fit_voice:
-                duration = max(5.0, speech_dur + 0.95)
+                duration = max(5.0, speech_dur + lead_s + tail_pad)
             else:
-                duration = max(duration, speech_dur + 0.85)
+                duration = max(duration, speech_dur + lead_s + tail_pad)
         if cue is not None:
             cue.duration_s = float(duration)
         if raw is None:
@@ -498,7 +515,19 @@ class MasterAssembler:
         except ValueError:
             return False
 
-    def _synthesize_scene_voice(self, scene, duration, work, lead_s=0.25, beat_gap_s=0.28):
+    def _scene_lead_s(self, scene, work):
+        beats_json = work / f"{scene.id}_beats.json"
+        if beats_json.is_file():
+            try:
+                raw = json.loads(beats_json.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and "lead_s" in raw:
+                    return max(0.0, float(raw["lead_s"]))
+            except Exception:
+                pass
+        return DEFAULT_LEAD_S
+
+    def _synthesize_scene_voice(self, scene, duration, work,
+                                lead_s=DEFAULT_LEAD_S, beat_gap_s=DEFAULT_BEAT_GAP_S):
         if self._voice_engine is None:
             self._voice_engine = load_voice_backend(self.voice_backend, **self.voice_options)
         wav = work / f"{scene.id}_voice.wav"
@@ -521,7 +550,7 @@ class MasterAssembler:
         return wav, speech_dur
 
     def _synthesize_scene_beats(self, scene, duration, work, out_wav, beats_json,
-                                lead_s=0.25, beat_gap_s=0.28):
+                                lead_s=DEFAULT_LEAD_S, beat_gap_s=DEFAULT_BEAT_GAP_S):
         part_wavs = []
         records = []
         cursor = float(lead_s)
@@ -574,14 +603,26 @@ class MasterAssembler:
         return out_wav
 
     def _mux_voice(self, video_src, voice_wav, dst, duration):
-        lead_ms = 250
+        vid_info = self.normalizer.probe(video_src)
+        target_dur = float(vid_info["duration_s"]) if vid_info["duration_s"] > 0.1 else float(duration)
+        beats_json = Path(voice_wav).with_name(Path(voice_wav).name.replace("_voice.wav", "_beats.json"))
+        lead_s = DEFAULT_LEAD_S
+        if beats_json.is_file():
+            try:
+                raw = json.loads(beats_json.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and "lead_s" in raw:
+                    lead_s = max(0.0, float(raw["lead_s"]))
+            except Exception:
+                pass
+        lead_ms = int(round(lead_s * 1000.0))
         cmd = [
             self.ffmpeg, "-y", "-i", str(video_src), "-i", str(voice_wav),
             "-filter_complex",
-            f"[1:a]aresample={AUDIO_RATE},adelay={lead_ms}|{lead_ms},apad[aout]",
+            f"[1:a]aresample={AUDIO_RATE},aformat=channel_layouts=stereo,"
+            f"adelay={lead_ms}|{lead_ms},apad,atrim=0:{target_dur:.6f},asetpts=PTS-STARTPTS[aout]",
             "-map", "0:v:0", "-map", "[aout]",
-            "-c:v", "copy", "-c:a", "aac", "-ar", str(AUDIO_RATE), "-ac", "2",
-            "-t", f"{float(duration):.4f}", "-movflags", "+faststart", str(dst)]
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", str(AUDIO_RATE), "-ac", "2",
+            "-movflags", "+faststart", str(dst)]
         self._run(cmd)
         print(f"---> saved video: {dst}")
         return dst
@@ -604,14 +645,82 @@ class MasterAssembler:
         return mixed
 
     def _concat_copy(self, clips, dst):
+        """Join video losslessly while stitching ONE continuous exact-length audio track (zero AAC seam drift)."""
+        dst = Path(dst)
         list_path = self.build_dir / "concat.txt"
         with open(list_path, "w", encoding="utf-8") as handle:
             for clip in clips:
                 handle.write(f"file '{Path(clip).resolve()}'\n")
-        cmd = [
+        if len(clips) == 1:
+            cmd = [
+                self.ffmpeg, "-y", "-i", str(clips[0]),
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                "-ar", str(AUDIO_RATE), "-ac", "2", "-movflags", "+faststart", str(dst)]
+            self._run(cmd)
+            print(f"---> saved video: {dst}")
+            return dst
+        video_only = self.build_dir / f".{dst.stem}_video_only.mp4"
+        self._run([
             self.ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
-            "-c", "copy", "-movflags", "+faststart", str(dst)]
-        self._run(cmd)
+            "-c:v", "copy", "-an", "-movflags", "+faststart", str(video_only)])
+        # Build one sample-exact continuous audio stream aligned to each clip's probed video duration
+        audio_inputs = []
+        a_filters = []
+        a_labels = []
+        for idx, clip in enumerate(clips):
+            clip_p = Path(clip)
+            v_dur = float(self.normalizer.probe(clip_p)["duration_s"])
+            # Prefer lossless source WAV when available to avoid extra AAC decode/encode generations!
+            stem = clip_p.stem
+            base_id = stem[:-5] if stem.endswith("_norm") else stem
+            src_wav = clip_p.parent / f"{base_id}_voice.wav"
+            beats_json = clip_p.parent / f"{base_id}_beats.json"
+            if src_wav.is_file():
+                lead_s = DEFAULT_LEAD_S
+                if beats_json.is_file():
+                    try:
+                        raw = json.loads(beats_json.read_text(encoding="utf-8"))
+                        if isinstance(raw, dict) and "lead_s" in raw:
+                            lead_s = max(0.0, float(raw["lead_s"]))
+                    except Exception:
+                        pass
+                lead_ms = int(round(lead_s * 1000.0))
+                audio_inputs.extend(["-i", str(src_wav)])
+                a_filters.append(
+                    f"[{idx}:a]aresample={AUDIO_RATE},aformat=channel_layouts=stereo,"
+                    f"adelay={lead_ms}|{lead_ms},apad,atrim=0:{v_dur:.6f},asetpts=PTS-STARTPTS[a{idx}]")
+            else:
+                audio_inputs.extend(["-i", str(clip_p)])
+                a_filters.append(
+                    f"[{idx}:a]aresample={AUDIO_RATE},aformat=channel_layouts=stereo,"
+                    f"apad,atrim=0:{v_dur:.6f},asetpts=PTS-STARTPTS[a{idx}]")
+            a_labels.append(f"[a{idx}]")
+        joined_wav = self.build_dir / f".{dst.stem}_audio_joined.wav"
+        filt = ";".join(a_filters) + f";{''.join(a_labels)}concat=n={len(clips)}:v=0:a=1[aout]"
+        self._run([
+            self.ffmpeg, "-y", *audio_inputs, "-filter_complex", filt,
+            "-map", "[aout]", "-ar", str(AUDIO_RATE), "-ac", "2",
+            "-c:a", "pcm_s16le", str(joined_wav)])
+        # One single two-pass linear loudnorm + single AAC 192k encode for pristine broadcast sound
+        stats = self.normalizer.measure_loudness(joined_wav)
+        if self.normalizer._is_silent_stats(stats):
+            af_cmd = []
+        else:
+            af_cmd = [
+                "-af",
+                f"loudnorm=I={self.normalizer.lufs}:TP=-1.5:LRA=11.0:"
+                f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
+                f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
+                f"offset={stats['target_offset']}:linear=true"]
+        self._run([
+            self.ffmpeg, "-y", "-i", str(video_only), "-i", str(joined_wav),
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", *af_cmd,
+            "-c:a", "aac", "-b:a", "192k", "-ar", str(AUDIO_RATE), "-ac", "2",
+            "-shortest", "-movflags", "+faststart", str(dst)])
+        for tmp in (video_only, joined_wav):
+            if tmp.is_file():
+                tmp.unlink()
         print(f"---> saved video: {dst}")
         return dst
 
