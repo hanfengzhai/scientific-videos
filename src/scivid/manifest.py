@@ -282,8 +282,79 @@ class LintIssue:
     message: str
 
 
+COMPLEX_WORD_REPLACEMENTS = {
+    "utilize": "use",
+    "utilizes": "uses",
+    "utilizing": "using",
+    "employ": "use",
+    "employs": "uses",
+    "demonstrate": "show",
+    "demonstrates": "shows",
+    "elucidate": "explain",
+    "obtain": "get",
+    "obtains": "gets",
+    "obey": "follow",
+    "obeys": "follows",
+    "exist": "be",
+    "exists": "is",
+    "extend": "go to",
+    "extends": "works on",
+    "facilitate": "help",
+    "commence": "start",
+    "initiate": "start",
+    "terminate": "stop",
+    "retain": "keep",
+    "retains": "keeps",
+    "diminish": "shrink",
+    "diminishes": "shrinks",
+    "mitigate": "cut",
+    "propagate": "spread",
+    "propagates": "spreads",
+    "discretize": "cut into points",
+    "discretizes": "cuts into points",
+    "subtracting": "taking",
+    "drains": "takes out",
+    "explode": "blow up",
+    "explodes": "blows up",
+    "sufficient": "enough",
+    "subsequent": "next",
+    "magnitude": "size",
+    "curvature": "bend",
+    "secant": "chord",
+    "closed-form": "exact",
+    "oscillation": "zigzag",
+    "oscillations": "zigzags",
+    "amplification": "growth",
+    "numerous": "many",
+    "substantial": "big",
+    "negligible": "tiny",
+    "identical": "same",
+    "adjacent": "next to",
+    "interactive": "live",
+    "outward": "out",
+    "parsimonious": "simple",
+    "tractable": "manageable",
+    "requisite": "needed",
+    "prerequisites": "requirements",
+    "coalesce": "merge",
+    "necessitate": "need",
+    "ablation": "controlled test",
+    "ablations": "controlled tests",
+    "ablate": "test without",
+    "corpus": "dataset",
+    "corpora": "datasets",
+}
+
+
 class BeatLinter:
     EQUATION_RE = re.compile(r"(\$[^$]+\$|\\\(|\\\[|\\frac|\\sigma|\\theta)")
+    INLINE_MATH_RE = re.compile(r"\$[^$]+\$|\\\([^)]+\\\)|\\\[[^\]]+\\\]")
+    COMPLEX_WORD_RE = re.compile(
+        r"(?<![A-Za-z0-9_\\])("
+        + "|".join(re.escape(w) for w in sorted(COMPLEX_WORD_REPLACEMENTS, key=len, reverse=True))
+        + r")(?![A-Za-z0-9_])",
+        re.IGNORECASE,
+    )
 
     def __init__(self, config=None):
         self.config = config or BeatLinterConfig()
@@ -324,6 +395,24 @@ class BeatLinter:
             issues.append(LintIssue(scene.id, "FAIL", "real and cloned voice mixed in one scene"))
         if scene.kind == "slide_zoom" and not (scene.slide.title or scene.on_screen):
             issues.append(LintIssue(scene.id, "WARN", "slide beat has no title or on-screen line"))
+        seen_complex = set()
+        prose_fields = (
+            scene.title, scene.on_screen, scene.narration,
+            *scene.beats, scene.slide.title, scene.slide.body,
+        )
+        for field_text in prose_fields:
+            if not field_text:
+                continue
+            plain = self.INLINE_MATH_RE.sub(" ", field_text)
+            for match in self.COMPLEX_WORD_RE.finditer(plain):
+                raw = match.group(1)
+                key = raw.lower()
+                if key in seen_complex:
+                    continue
+                seen_complex.add(key)
+                issues.append(LintIssue(
+                    scene.id, "FAIL",
+                    f"complex word '{raw}' -> use '{COMPLEX_WORD_REPLACEMENTS[key]}'"))
         if not issues:
             issues.append(LintIssue(scene.id, "PASS", "beat is within limits"))
         return issues

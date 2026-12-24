@@ -49,6 +49,18 @@ Then open `http://127.0.0.1:8765`.
 
 Keep personal voice reference clips outside version control (for example under the ignored `voices/` directory or passed via `SCIVID_VOICE_REF` and an optional matching `.txt` transcript). Keep one voice kind per scene: a real human take and a cloned take never share a scene.
 
+## Video writing and design standards
+
+Every project in this repository follows seven core rules enforced by `scivid lint` and scene checks:
+
+1. Every spoken sentence flows smoothly from the previous sentence and leads into the next across the whole video.
+2. Open with a vivid, curiosity-grabbing visual hook.
+3. Lock each animation beat to the spoken sentence with continuous visual transitions across scenes.
+4. Check every scientific statement, sign, and numerical solver before final render.
+5. Prefer real 3D simulation visuals (exact `1:1:1` boxes) and genuine LaTeX Latin Modern Roman fonts.
+6. Explain the physical meaning of every variable shown in an equation.
+7. Always pick the simplest everyday word choice across titles, on-screen text, narration, and subtitles (checked automatically by `scivid lint`).
+
 ## Architecture
 
 - `src/scivid/manifest.py` loads `video.yaml` and checks beat word and equation caps.

@@ -3,7 +3,7 @@ title: "How the Finite Difference Method Works"
 mode: solo
 voice_mode: cloned
 theme: slate_3b1b
-summary: A clear visual guide to the finite difference method, moving from a heated 3D metal bar to central slopes, fast tridiagonal matrices, a 3D heated plate, explicit time-step blow-ups, calm implicit waves, and a live browser tool.
+summary: A clear guide to the finite difference method, going from a heated 3D metal bar to central slopes, fast tridiagonal matrices, a 3D heated plate, big explicit steps that blow up, calm implicit waves, and a live browser tool.
 youtube_title: "How the Finite Difference Method Works"
 fps: 60
 width: 1920
@@ -27,10 +27,10 @@ scenes:
     beat_kind: standard
     on_screen: Turn a smooth bar into grid points
     beats:
-      - "Hold a flame under a cold metal bar with cool ends, and heat spreads outward into a smooth steady hill."
-      - "In nature, temperature u exists at every spot x along the bar, yet a computer can only store finite numbers."
-      - "This steady hill obeys a heat law where added heat q balances spread rate alpha times its downward bend, minus u double prime."
-      - "To solve it, the finite difference method slices the bar by equal spacing h, keeping temperature u sub i at each grid point i."
+      - "Hold a flame under a cold metal bar with cool ends, and heat spreads out into a smooth steady hill."
+      - "In nature, temperature u is at every spot x along the bar, but a computer can hold only so many numbers."
+      - "This steady hill follows a heat law where added heat q matches spread rate alpha times its downward bend, minus u double prime."
+      - "To solve it, the finite difference method cuts the bar with equal step size h, keeping temperature u sub i at each grid point i."
     equation: '-\alpha u''''(x) = q(x)'
     manim_scene: scenes/fdm_scenes.py:RodDiscretizationScene
     zoom_pip: false
@@ -44,10 +44,10 @@ scenes:
     beat_kind: standard
     on_screen: Looking both ways cancels the slope error
     beats:
-      - "Our heat law needs how sharply the curve bends, so we first find its slope from those grid points alone."
+      - "Our heat law needs how much the curve bends, so we first find its slope from those grid points alone."
       - "A forward guess draws a line from our curve point at spot x sub i to its right neighbor u sub i plus one, tilting off the bending curve."
       - "Looking both ways from left neighbor u sub i minus one to u sub i plus one cancels that tilt, so their difference over two h gives central slope u prime."
-      - "Cutting step spacing h in half cuts this central slope error by four, and comparing the slopes just left and right of point i next gives the bend u double prime."
+      - "Cutting step size h in half cuts this central slope error by four, and comparing the slopes just left and right of point i next gives the bend u double prime."
     equation: 'u''(x_i) \approx \frac{u_{i+1} - u_{i-1}}{2h}'
     manim_scene: scenes/fdm_scenes.py:CentralStencilScene
     zoom_pip: false
@@ -61,10 +61,10 @@ scenes:
     beat_kind: standard
     on_screen: Three points build a fast matrix
     beats:
-      - "Subtracting the left-side slope from the right-side slope and dividing by h gives bend u double prime with weights one, minus two, and one over h squared."
+      - "Taking the left slope from the right slope and dividing by h gives bend u double prime with weights one, minus two, and one over h squared."
       - "This three-point rule is a stencil, where the minus sign flips weights to minus one, two, minus one, and dividing by alpha turns heat q into scaled heat f."
       - "With both ends held at zero, this inside rule builds matrix A times u equals f, where matrix A holds the weights over h squared linking unknown temperatures u to scaled heat f."
-      - "Only three center diagonals hold numbers, so this tridiagonal matrix solves in one fast forward-and-back sweep, and the same rule extends to a flat plate."
+      - "Only three center diagonals hold numbers, so this tridiagonal matrix solves in one fast forward-and-back sweep, and the same rule works on a flat plate."
     equation: 'u''''(x_i) \approx \frac{u_{i-1} - 2 u_i + u_{i+1}}{h^{2}}'
     manim_scene: scenes/fdm_scenes.py:TridiagonalBvpScene
     zoom_pip: false
@@ -79,9 +79,9 @@ scenes:
     on_screen: Four neighbors balance every point on a plate
     beats:
       - "On a flat metal plate with zero-temperature edges, heat spreads up and down across rows i and left to right across columns j."
-      - "Adding both stencils gives center weight plus four and minus one on all four neighbors, divided by h squared to match local heat f sub i j."
+      - "Adding both stencils gives center weight plus four and minus one on all four neighbors, divided by h squared to match heat f sub i j at that point."
       - "Moving those four neighbors over and dividing by four shows each temperature u sub i j equals the average of its four neighbors plus a quarter of h squared times heat f sub i j."
-      - "Repeating that neighbor balance lifts the temperature surface to its steady glow, yet watching heat move moment by moment means stepping forward in time too."
+      - "Repeating that neighbor rule lifts the temperature hill to its steady glow, but watching heat move moment by moment means stepping forward in time too."
     equation: 'u_{i,j} = \frac{1}{4}\bigl(u_{i+1,j} + u_{i-1,j} + u_{i,j+1} + u_{i,j-1} + h^{2} f_{i,j}\bigr)'
     manim_scene: scenes/fdm_scenes.py:FivePointGridScene
     zoom_pip: false
@@ -95,10 +95,10 @@ scenes:
     beat_kind: standard
     on_screen: Big explicit time steps blow up
     beats:
-      - "To see time stepping clearly, we return to our metal bar, where temperature change in time u sub t equals spread rate alpha times space bend u sub double x, updating each point from the moment before."
-      - "Whether this explicit step stays smooth depends on one ratio r, spread rate alpha times time step delta t over grid spacing h squared."
-      - "Tracing the bar forward in time builds a 3D sheet, and below one half, like r equals zero point four on the left, every bump smooths out."
-      - "At zero point six on the right, sending share r both ways drains more heat than a point holds, flipping every step into wild zigzag spikes."
+      - "To see time stepping clearly, we go back to our metal bar, where temperature change in time u sub t equals spread rate alpha times space bend u sub double x, finding each point from the moment before."
+      - "Whether this explicit step stays smooth depends on one ratio r, spread rate alpha times time step delta t over step size h squared."
+      - "Following the bar forward in time builds a 3D sheet, and below one half, like r equals zero point four on the left, every bump smooths out."
+      - "At zero point six on the right, sending share r both ways takes out more heat than a point holds, flipping every step into wild zigzag spikes."
     equation: 'r = \frac{\alpha \Delta t}{h^{2}} \le \frac{1}{2}'
     manim_scene: scenes/fdm_scenes.py:ExplicitStabilityScene
     zoom_pip: false
@@ -112,9 +112,9 @@ scenes:
     beat_kind: standard
     on_screen: Implicit steps keep every wave calm
     beats:
-      - "To see why zigzags explode at r equals zero point six, Fourier testing checks each wave frequency theta, from smooth at zero to sharpest zigzag at pi."
+      - "To see why zigzags blow up at r equals zero point six, Fourier testing checks each wave wiggle theta, from smooth at zero to sharpest zigzag at pi."
       - "The growth factor G of theta multiplies a wave each step, and explicit steps drop below minus one, making sharp zigzags flip sign and grow bigger."
-      - "An implicit step like Backward Euler fixes this by linking future neighbors together, solving a fast tridiagonal system with that same three-diagonal pattern."
+      - "An implicit step like Backward Euler fixes this by linking future neighbors together, solving a fast tridiagonal matrix with that same three-diagonal pattern."
       - "Even when r jumps past one to one point two five, Backward Euler and the averaged implicit step Crank-Nicolson both keep the size of G of theta at or below one, so no wave blows up."
     equation: '|G(\theta)| \le 1'
     manim_scene: scenes/fdm_scenes.py:FourierStabilityScene
@@ -129,9 +129,9 @@ scenes:
     beat_kind: standard
     on_screen: Try the live finite difference tool
     beats:
-      - "Watching waves stay calm or blow up makes even more sense when you change the grid spacing and time step yourself."
+      - "Watching waves stay calm or blow up makes even more sense when you change the step size h and time step yourself."
       - "Every piece we just built, from central slopes and fast matrices to heated plates and calm waves, runs live right in your browser."
-      - "Open the interactive tool linked below, push the ratio r past one half, and see the finite difference method come alive."
+      - "Open the live tool linked below, push the ratio r past one half, and see the finite difference method come alive."
     equation: ""
     manim_scene: scenes/fdm_scenes.py:InteractiveToolCtaScene
     zoom_pip: false

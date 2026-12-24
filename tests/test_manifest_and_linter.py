@@ -88,3 +88,30 @@ def test_loader_rejects_unknown_mode(tmp_path):
     path.write_text(raw, encoding="utf-8")
     with pytest.raises(ValueError, match="unknown mode"):
         ManifestLoader(path).load()
+
+
+def test_complex_words_fail_in_on_screen_and_beats():
+    scene = _scene(
+        on_screen="We utilize a closed-form rule",
+        title="We utilize a closed-form rule",
+        beats=("The temperature obeys the law and propagates outward.",),
+    )
+    issues = BeatLinter().lint(_manifest(scene))
+    fails = [item.message for item in issues if item.level == "FAIL"]
+    assert not BeatLinter().passed(issues)
+    assert any("utilize" in msg and "'use'" in msg for msg in fails)
+    assert any("closed-form" in msg and "'exact'" in msg for msg in fails)
+    assert any("obeys" in msg and "'follows'" in msg for msg in fails)
+    assert any("propagates" in msg and "'spreads'" in msg for msg in fails)
+    assert any("outward" in msg and "'out'" in msg for msg in fails)
+
+
+def test_simplest_word_replacements_pass():
+    scene = _scene(
+        on_screen="We use an exact rule",
+        title="We use an exact rule",
+        beats=(r"The temperature follows the law and spreads out when $\exists x$.",),
+    )
+    issues = BeatLinter().lint(_manifest(scene))
+    assert BeatLinter().passed(issues)
+    assert all(item.level != "FAIL" for item in issues)

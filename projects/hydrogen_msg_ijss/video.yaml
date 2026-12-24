@@ -58,7 +58,7 @@ scenes:
     voice_sources: [cloned]
     beat_kind: standard
     on_screen: Strain gradients add hydrogen traps
-    narration: "Starting from Taylor hardening, mechanism-based strain gradient plasticity adds a length scale times the strain gradient. That extra curvature creates geometrically necessary dislocations, which act as new hydrogen trap sites."
+    narration: "Starting from Taylor hardening, mechanism-based strain gradient plasticity adds a length scale times the strain gradient. That extra bend creates geometrically necessary dislocations, which act as new hydrogen trap sites."
     equation: N_{\mathrm{T}} = \frac{\chi}{lb^{2}}\bigl(f^{2}(\varepsilon_e) + l\eta\bigr)
     manim_scene: scenes/hydrogen_msg_scenes.py:TrapDensityMorphScene
     zoom_pip: false
@@ -122,7 +122,7 @@ scenes:
     voice_sources: [human]
     beat_kind: standard
     on_screen: Smaller samples trap more hydrogen
-    narration: "The takeaway is simple: smaller deformed samples build stronger strain gradients and trap more hydrogen. Explore the interactive web app and full open-source code in the links below."
+    narration: "The takeaway is simple: smaller deformed samples build stronger strain gradients and trap more hydrogen. Explore the live web app and full open-source code in the links below."
     equation: ""
     manim_scene: scenes/hydrogen_msg_scenes.py:ClosingCtaScene
     zoom_pip: false
