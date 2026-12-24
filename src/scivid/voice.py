@@ -198,11 +198,15 @@ class EdgeTtsVoice(VoiceBackend):
 
 
 _SCIENTIFIC_TTS_PRONUNCIATION = (
-    (r"\bEuler\b", "Oiler"),
-    (r"\bCrank-Nicolson\b", "Crank Nickolson"),
+    (r"\bEuler\b", "Oy-ler"),
+    (r"\bCrank-Nicolson\b", "Crank Nicholson"),
+    (r"\bFourier\b", "For-ee-ay"),
     (r"\bDirichlet\b", "Deer-ee-shlay"),
     (r"\bNeumann\b", "Noy-mahn"),
     (r"\bCauchy\b", "Co-shee"),
+    (r"\bu sub x x\b", "u sub double x"),
+    (r"\bmatrix A\b", "matrix Ay"),
+    (r"\bh\b", "aitch"),
 )
 
 
@@ -211,6 +215,31 @@ def _pronounce_for_tts(text):
     for pattern, repl in _SCIENTIFIC_TTS_PRONUNCIATION:
         out = re.sub(pattern, repl, out)
     return out
+
+
+def _trim_wav_silence(wav_path, ffmpeg_bin=None, threshold_db="-45dB"):
+    ffmpeg = ffmpeg_bin or shutil.which("ffmpeg")
+    wav_path = Path(wav_path)
+    if not ffmpeg or not wav_path.is_file():
+        return wav_path
+    tmp = wav_path.with_name(wav_path.stem + "_trim.wav")
+    # Trim leading & trailing silence cleanly while keeping a 20ms smooth ramp
+    filt = (
+        f"silenceremove=start_periods=1:start_duration=0.02:start_threshold={threshold_db},"
+        f"areverse,"
+        f"silenceremove=start_periods=1:start_duration=0.02:start_threshold={threshold_db},"
+        f"areverse,"
+        f"afade=t=in:st=0:d=0.015"
+    )
+    cmd = [
+        ffmpeg, "-y", "-i", str(wav_path), "-af", filt,
+        "-ar", str(AUDIO_RATE), "-ac", "2", "-c:a", "pcm_s16le", str(tmp)]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 4096:
+        shutil.move(str(tmp), str(wav_path))
+    elif tmp.is_file():
+        tmp.unlink()
+    return wav_path
 
 
 def _resolve_ref_text(ref_audio, ref_text=""):
@@ -295,6 +324,7 @@ class F5TtsVoice(VoiceBackend):
                 raw_wav.unlink()
             if result.returncode != 0:
                 raise ValueError(result.stderr[-2000:] or "ffmpeg f5_tts conversion failed")
+            _trim_wav_silence(out_wav, ffmpeg_bin=ffmpeg)
         else:
             shutil.move(str(raw_wav), str(out_wav))
         print(f"---> saved data: {out_wav}")

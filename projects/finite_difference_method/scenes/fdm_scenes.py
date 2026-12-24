@@ -9,40 +9,76 @@ from scivid.manim_runner import SciVid3DScene, SciVidScene
 # ---------------------------------------------------------------------------
 
 def _rod_temp(x):
-    return 0.35 + 1.45 * math.sin(math.pi * x) + 0.35 * math.sin(2.0 * math.pi * x) + 0.25 * x
+    """Exact steady solution u(x) of -u''(x) = q(x) with u(0)=u(1)=0 and strictly positive q(x)>0."""
+    return 1.75 * math.sin(math.pi * x) + 0.20 * math.sin(2.0 * math.pi * x)
 
 
 def _rod_deriv(x):
-    return 1.45 * math.pi * math.cos(math.pi * x) + 0.70 * math.pi * math.cos(2.0 * math.pi * x) + 0.25
+    return 1.75 * math.pi * math.cos(math.pi * x) + 0.40 * math.pi * math.cos(2.0 * math.pi * x)
 
 
-def _rod_heating_states(n_nodes=17, n_steps=160):
-    """Unsteady 1D heat equation u_t = u_xx + q(x) converging to _rod_temp(x)."""
+def _rod_source(x):
+    """Strictly positive heat source q(x) = -u''(x) > 0 everywhere on (0, 1) (since 1.75 > 8*0.20)."""
+    return (
+        1.75 * (math.pi ** 2) * math.sin(math.pi * x)
+        + 0.80 * (math.pi ** 2) * math.sin(2.0 * math.pi * x)
+    )
+
+
+def _rod_heating_states(n_nodes=17, n_steps=400, alpha=1.0):
+    """Unsteady 1D heat equation u_t = alpha u_xx + q(x) converging to _rod_temp(x) with u(0)=u(1)=0."""
     x = np.linspace(0.0, 1.0, n_nodes)
     dx = x[1] - x[0]
     r = 0.40
-    dt = r * dx * dx
-    q = (
-        1.45 * (math.pi ** 2) * np.sin(math.pi * x)
-        + 1.40 * (math.pi ** 2) * np.sin(2.0 * math.pi * x)
-    )
-    u = 0.35 + 0.25 * x
-    u_left, u_right = float(u[0]), float(u[-1])
+    dt = r * dx * dx / float(alpha)
+    q = np.array([_rod_source(float(xi)) for xi in x], dtype=float)
+    u = np.zeros(n_nodes, dtype=float)
     snaps = [u.copy()]
-    capture = {8, 28, 70, n_steps}
+    capture = {14, 55, 140, n_steps}
     for step in range(1, n_steps + 1):
         u_next = u.copy()
         u_next[1:-1] = u[1:-1] + r * (u[:-2] - 2.0 * u[1:-1] + u[2:]) + dt * q[1:-1]
-        u_next[0] = u_left
-        u_next[-1] = u_right
+        u_next[0] = 0.0
+        u_next[-1] = 0.0
         u = u_next
         if step in capture:
             snaps.append(u.copy())
     return x, snaps
 
 
-def _relax_2d_poisson_states(n=15, n_iters=140):
-    """True 2D Jacobi/Gauss-Seidel relaxation for -Laplacian_h u = f with fixed global scale."""
+def _thomas_solve_tridiagonal(lower, diag, upper, rhs):
+    """Genuine O(N) Thomas algorithm returning (solution, forward_elimination_pivots)."""
+    n = len(diag)
+    b = [float(v) for v in diag]
+    d = [float(v) for v in rhs]
+    pivots = [b[0]]
+    for i in range(1, n):
+        m = float(lower[i - 1]) / b[i - 1]
+        b[i] -= m * float(upper[i - 1])
+        d[i] -= m * d[i - 1]
+        pivots.append(b[i])
+    u = [0.0] * n
+    u[-1] = d[-1] / b[-1]
+    for i in range(n - 2, -1, -1):
+        u[i] = (d[i] - float(upper[i]) * u[i + 1]) / b[i]
+    return np.array(u, dtype=float), np.array(pivots, dtype=float)
+
+
+def _rod_bvp_4node_solution(alpha=1.0):
+    """Solve the 4-interior-node 1D steady BVP (1/h^2) Tridiag(-1,2,-1) u = q/alpha via Thomas."""
+    n = 4
+    h = 1.0 / (n + 1)
+    xs = np.array([(k + 1) * h for k in range(n)], dtype=float)
+    f = np.array([_rod_source(float(xi)) / float(alpha) for xi in xs], dtype=float)
+    lower = [-1.0] * (n - 1)
+    diag = [2.0] * n
+    upper = [-1.0] * (n - 1)
+    u, unscaled_pivots = _thomas_solve_tridiagonal(lower, diag, upper, (h * h) * f)
+    return xs, f, u, unscaled_pivots
+
+
+def _relax_2d_poisson_states(n=13, n_iters=220):
+    """Pure symmetric Jacobi relaxation for -Laplacian_h u = f with u=0 boundary and fixed global scale."""
     h = 1.0 / (n - 1)
     xs = np.linspace(0.0, 1.0, n)
     ys = np.linspace(0.0, 1.0, n)
@@ -50,13 +86,14 @@ def _relax_2d_poisson_states(n=15, n_iters=140):
     source = 26.0 * np.exp(-((X - 0.50) ** 2 + (Y - 0.50) ** 2) / 0.045)
     u = np.zeros((n, n), dtype=float)
     raw = [u.copy()]
-    capture = {3, 12, 35, n_iters}
+    capture = {6, 24, 70, n_iters}
     for it in range(1, n_iters + 1):
-        for i in range(1, n - 1):
-            for j in range(1, n - 1):
-                u[i, j] = 0.25 * (
-                    u[i - 1, j] + u[i + 1, j] + u[i, j - 1] + u[i, j + 1] + (h * h) * source[i, j]
-                )
+        u_next = np.zeros_like(u)
+        u_next[1:-1, 1:-1] = 0.25 * (
+            u[:-2, 1:-1] + u[2:, 1:-1] + u[1:-1, :-2] + u[1:-1, 2:]
+            + (h * h) * source[1:-1, 1:-1]
+        )
+        u = u_next
         if it in capture:
             raw.append(u.copy())
     global_peak = max(1e-9, float(np.max(raw[-1])))
@@ -64,11 +101,12 @@ def _relax_2d_poisson_states(n=15, n_iters=140):
 
 
 def _ftcs_unclipped_states(r, n_nodes=19, n_steps=12):
-    """Exact unclipped linear 1D FTCS with identical initial condition for every r."""
+    """Exact unclipped linear 1D FTCS with identical nonnegative Nyquist-eigenmode IC for every r."""
     x = np.linspace(0.0, 1.0, n_nodes)
-    u = 0.85 * np.exp(-((x - 0.5) ** 2) / 0.022)
-    # Same small high-frequency Nyquist ripple for EVERY r (scientifically fair test).
-    u[1:-1] += 0.015 * ((-1.0) ** np.arange(1, n_nodes - 1))
+    u = 0.82 * np.exp(-((x - 0.5) ** 2) / 0.022) + 0.03 * np.sin(math.pi * x)
+    # Pure highest Dirichlet eigenmode sin((N-2)*pi*x) = (-1)^(k+1) sin(pi*x): strictly nonnegative IC for all r!
+    idx = np.arange(1, n_nodes - 1)
+    u[1:-1] += 0.022 * ((-1.0) ** (idx + 1)) * np.sin(math.pi * x[1:-1])
     u[0] = 0.0
     u[-1] = 0.0
     history = [u.copy()]
@@ -82,14 +120,8 @@ def _ftcs_unclipped_states(r, n_nodes=19, n_steps=12):
     return x, history
 
 
-def _heat_hex(val):
+def _interp_palette(val, stops):
     v = max(0.0, min(1.0, float(val)))
-    stops = [
-        (0.00, (24, 34, 54)),
-        (0.35, (48, 134, 170)),
-        (0.70, (247, 201, 72)),
-        (1.00, (252, 98, 85)),
-    ]
     for idx in range(len(stops) - 1):
         t0, c0 = stops[idx]
         t1, c1 = stops[idx + 1]
@@ -97,7 +129,38 @@ def _heat_hex(val):
             a = (v - t0) / max(1e-9, t1 - t0)
             rgb = [int(round(c0[k] + a * (c1[k] - c0[k]))) for k in range(3)]
             return f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
-    return "#FC6255"
+    c_last = stops[-1][1]
+    return f"#{c_last[0]:02X}{c_last[1]:02X}{c_last[2]:02X}"
+
+
+def _heat_hex(val):
+    """Vibrant steel-blue -> cyan -> gold -> molten coral thermal palette."""
+    return _interp_palette(val, [
+        (0.00, (42, 84, 132)),
+        (0.32, (48, 166, 200)),
+        (0.68, (247, 201, 72)),
+        (1.00, (252, 98, 85)),
+    ])
+
+
+def _cool_hex(val):
+    """Serene sapphire -> sky -> luminous cyan palette for stable diffusion."""
+    return _interp_palette(val, [
+        (0.00, (28, 60, 114)),
+        (0.45, (52, 152, 204)),
+        (1.00, (124, 224, 244)),
+    ])
+
+
+def _diverge_hex(val):
+    """High-drama indigo -> amber -> fiery crimson palette for unstable alternating spikes."""
+    return _interp_palette(val, [
+        (0.00, (54, 48, 148)),
+        (0.28, (64, 118, 178)),
+        (0.50, (247, 201, 72)),
+        (0.76, (252, 118, 64)),
+        (1.00, (255, 56, 52)),
+    ])
 
 
 def _frame_axes(scene, axes, x_range, y_range, stroke_width=2.0):
@@ -112,8 +175,8 @@ def _frame_axes(scene, axes, x_range, y_range, stroke_width=2.0):
     return frame
 
 
-def _make_bridge_rod_axes(scene, center=(-2.15, -0.05, 0.0), x_range=(0.0, 1.0, 0.125),
-                          y_range=(0.0, 2.3, 0.5), x_len=7.4, y_len=4.1):
+def _make_bridge_rod_axes(scene, center=(-2.15, -0.05, 0.0), x_range=(0.0, 1.0, 0.25),
+                          y_range=(0.0, 2.05, 0.5), x_len=7.4, y_len=4.1):
     from manim import Axes, VGroup
 
     axes = Axes(
@@ -122,11 +185,11 @@ def _make_bridge_rod_axes(scene, center=(-2.15, -0.05, 0.0), x_range=(0.0, 1.0, 
         x_length=x_len,
         y_length=y_len,
         axis_config={
-            "color": scene.ink(), "stroke_width": 2.0,
-            "include_numbers": False, "include_tip": False},
+            "color": scene.ink(), "stroke_width": 0.0,
+            "include_numbers": False, "include_tip": False, "include_ticks": False},
     )
     axes.move_to(list(center))
-    frame = _frame_axes(scene, axes, x_range, y_range, stroke_width=2.0)
+    frame = _frame_axes(scene, axes, x_range, y_range, stroke_width=2.2)
     return axes, frame, VGroup(axes, frame)
 
 
@@ -147,7 +210,7 @@ def _make_bridge_chain(scene, xs, y_pos, bracket_center_idx=1):
     return wire, dots, box
 
 
-def _make_mini_stability_tile(scene, center=(4.50, 1.55, 0.0), width=2.60, height=1.65, r_val=0.60):
+def _make_mini_stability_tile(scene, center=(4.50, 1.75, 0.0), width=2.60, height=1.65, r_val=0.60):
     from manim import Axes, DashedLine, Rectangle, VGroup
 
     frame = Rectangle(width=width, height=height, stroke_color=scene.ink(), stroke_width=1.8)
@@ -158,16 +221,36 @@ def _make_mini_stability_tile(scene, center=(4.50, 1.55, 0.0), width=2.60, heigh
         y_range=[-1.55, 1.25, 1.0],
         x_length=width * 0.86,
         y_length=height * 0.80,
-        axis_config={"stroke_width": 1.0, "color": scene.ink(), "include_numbers": False, "include_tip": False, "include_ticks": False},
+        axis_config={
+            "stroke_width": 0.0, "include_numbers": False,
+            "include_tip": False, "include_ticks": False},
     )
     ax.move_to(list(center))
-    lo = DashedLine(ax.c2p(0.0, -1.0), ax.c2p(math.pi, -1.0), color=scene.accent_alt(), stroke_width=1.5, dash_length=0.08)
-    c_ex = ax.plot(lambda th: 1.0 - 4.0 * r_val * (math.sin(th / 2.0) ** 2), x_range=[0.0, math.pi], color=scene.accent_alt(), stroke_width=2.6)
-    c_be = ax.plot(lambda th: 1.0 / (1.0 + 4.0 * r_val * (math.sin(th / 2.0) ** 2)), x_range=[0.0, math.pi], color=scene.accent(), stroke_width=2.6)
+    lo = DashedLine(
+        ax.c2p(0.0, -1.0), ax.c2p(math.pi, -1.0),
+        color=scene.accent_alt(), stroke_width=1.5, dash_length=0.08)
+    c_ex = ax.plot(
+        lambda th: 1.0 - 4.0 * r_val * (math.sin(th / 2.0) ** 2),
+        x_range=[0.0, math.pi], color=scene.accent_alt(), stroke_width=2.6)
+    c_be = ax.plot(
+        lambda th: 1.0 / (1.0 + 4.0 * r_val * (math.sin(th / 2.0) ** 2)),
+        x_range=[0.0, math.pi], color=scene.accent(), stroke_width=2.6)
     c_cn = ax.plot(
-        lambda th: (1.0 - 2.0 * r_val * (math.sin(th / 2.0) ** 2)) / (1.0 + 2.0 * r_val * (math.sin(th / 2.0) ** 2)),
+        lambda th: (1.0 - 2.0 * r_val * (math.sin(th / 2.0) ** 2))
+        / (1.0 + 2.0 * r_val * (math.sin(th / 2.0) ** 2)),
         x_range=[0.0, math.pi], color=scene.highlight(), stroke_width=2.6)
     return VGroup(frame, lo, c_ex, c_be, c_cn)
+
+
+def _legend_entry(scene, label_text, color, dashed=False):
+    from manim import DashedLine, Line, RIGHT, VGroup
+
+    if dashed:
+        swatch = DashedLine([0.0, 0.0, 0.0], [0.56, 0.0, 0.0], color=color, stroke_width=4.2, dash_length=0.12)
+    else:
+        swatch = Line([0.0, 0.0, 0.0], [0.56, 0.0, 0.0], color=color, stroke_width=4.6)
+    txt = scene.make_text(label_text, color=color)
+    return VGroup(swatch, txt).arrange(RIGHT, buff=0.22)
 
 
 # ---------------------------------------------------------------------------
@@ -180,22 +263,24 @@ class RodDiscretizationScene(SciVid3DScene):
 
     def construct(self):
         from manim import (
-            Brace, Circle, Cone, Create, DashedLine, DEGREES, Dot, DOWN, FadeIn,
-            FadeOut, Indicate, LEFT, Line, ManimColor, MathTex, OUT, RIGHT,
-            Rotate, Surface, Transform, UP, VGroup, Write)
+            Brace, Circle, Cone, Create, DashedLine, DEGREES, Dot, DOWN,
+            FadeIn, FadeOut, Indicate, LaggedStart, LEFT, Line, ManimColor,
+            MathTex, OUT, ParametricFunction, RIGHT, Rotate, Surface,
+            Transform, UP, VGroup, Write)
 
         self.set_camera_orientation(phi=64 * DEGREES, theta=-90 * DEGREES)
 
-        headline = self.make_text("Turn a smooth rod into grid points")
-        headline.to_edge(UP, buff=0.45)
+        headline = self.make_text("Turn a smooth bar into grid points")
+        headline.to_edge(UP, buff=0.42)
         headline.set_opacity(0.0)
         self.add_fixed_in_frame_mobjects(headline)
 
-        x_arr, heat_snaps = _rod_heating_states(n_nodes=17, n_steps=160)
-        u_min, u_max = 0.25, 2.15
+        x_arr, heat_snaps = _rod_heating_states(n_nodes=17, n_steps=400, alpha=1.0)
+        u_max = 1.90
         bar_len = 6.8
         bar_rad = 0.36
-        bar_center = np.array([0.0, -0.35, 0.0])
+        bar_center = np.array([0.0, -0.30, 0.0])
+        peak_x = bar_center[0] + (0.35 - 0.5) * bar_len  # peak heat zone x = 0.35!
 
         def build_bar(u_prof):
             def func(u_par, v_par):
@@ -206,57 +291,76 @@ class RodDiscretizationScene(SciVid3DScene):
 
             surf = Surface(
                 func, u_range=[0.0, 1.0], v_range=[0.0, 2.0 * math.pi],
-                resolution=(14, 10), fill_opacity=0.95, stroke_width=0.35,
-                stroke_color=self.ink())
+                resolution=(18, 10), fill_opacity=0.96, stroke_width=0.30,
+                stroke_color=ManimColor("#0D131D"), stroke_opacity=0.35)
+            surf.set_shade_in_3d(False)
             for mob in surf:
                 cx = mob.get_center()[0]
                 frac = max(0.0, min(1.0, (cx - (bar_center[0] - 0.5 * bar_len)) / bar_len))
                 val = float(np.interp(frac, x_arr, u_prof))
-                norm = (val - u_min) / (u_max - u_min)
-                mob.set_fill(ManimColor(_heat_hex(norm)), opacity=0.95)
-            return surf
+                mob.set_fill(ManimColor(_heat_hex(val / u_max)), opacity=0.96)
+            cap_col = ManimColor(_heat_hex(0.0))
+            cap_l = Circle(radius=bar_rad, stroke_width=0.8, stroke_color=ManimColor("#0D131D"))
+            cap_l.set_fill(cap_col, opacity=0.96).rotate(90 * DEGREES, axis=UP)
+            cap_l.move_to([bar_center[0] - 0.5 * bar_len, bar_center[1], bar_center[2]])
+            cap_r = cap_l.copy().move_to([bar_center[0] + 0.5 * bar_len, bar_center[1], bar_center[2]])
+            return VGroup(surf, cap_l, cap_r)
 
         def build_curtain(u_prof):
             def func(u_par, v_par):
                 xp = bar_center[0] + (u_par - 0.5) * bar_len
                 val = float(np.interp(u_par, x_arr, u_prof))
-                z_top = bar_rad + 1.15 * max(0.05, (val - 0.25))
+                z_top = bar_rad + 1.15 * max(0.03, val)
                 return np.array([xp, bar_center[1], bar_center[2] + bar_rad + v_par * (z_top - bar_rad)])
 
             surf = Surface(
                 func, u_range=[0.0, 1.0], v_range=[0.0, 1.0],
-                resolution=(14, 3), fill_opacity=0.58, stroke_width=0.4,
-                stroke_color=self.accent())
+                resolution=(22, 2), fill_opacity=0.52, stroke_width=0.35,
+                stroke_color=self.accent(), stroke_opacity=0.18)
+            surf.set_shade_in_3d(False)
             for mob in surf:
                 cx = mob.get_center()[0]
                 frac = max(0.0, min(1.0, (cx - (bar_center[0] - 0.5 * bar_len)) / bar_len))
                 val = float(np.interp(frac, x_arr, u_prof))
-                norm = (val - u_min) / (u_max - u_min)
-                mob.set_fill(ManimColor(_heat_hex(norm)), opacity=0.58)
-            return surf
+                mob.set_fill(ManimColor(_heat_hex(val / u_max)), opacity=0.52)
+            ridge = ParametricFunction(
+                lambda t: np.array([
+                    bar_center[0] + (t - 0.5) * bar_len,
+                    bar_center[1],
+                    bar_center[2] + bar_rad + 1.15 * max(0.03, float(np.interp(t, x_arr, u_prof))),
+                ]),
+                t_range=[0.0, 1.0, 0.02], color=self.highlight(), stroke_width=5.0)
+            return VGroup(surf, ridge)
 
-        # Beat 0: 3D metal bar warms from cool blue to glowing heat wave while rotating gently.
+        # Beat 0: Capped 3D metal bar warms from vibrant steel blue into steady glow above warm heat halo!
         bar = build_bar(heat_snaps[0])
         bar.rotate(-22 * DEGREES, axis=OUT, about_point=bar_center)
-        flame = VGroup()
-        for dx_f in (-0.45, 0.0, 0.45):
+
+        halo = VGroup(
+            Circle(radius=0.85, stroke_width=0.0).set_fill(self.accent_alt(), opacity=0.14),
+            Circle(radius=0.52, stroke_width=0.0).set_fill(self.highlight(), opacity=0.22),
+        )
+        halo.move_to([peak_x, bar_center[1], bar_center[2] - 0.86])
+        flame = VGroup(halo)
+        for dx_f in (-0.38, 0.0, 0.38):
             shaft = Line(
-                bar_center + np.array([dx_f, 0.0, -1.22]),
-                bar_center + np.array([dx_f, 0.0, -0.62]),
-                color=self.accent_alt(), stroke_width=5.0)
-            tip = Cone(base_radius=0.075, height=0.20, direction=OUT, resolution=8)
-            tip.set_fill(self.accent_alt(), opacity=0.95)
-            tip.set_stroke(width=0.0)
-            tip.move_to(bar_center + np.array([dx_f, 0.0, -0.54]))
+                [peak_x + dx_f, bar_center[1], bar_center[2] - 1.18],
+                [peak_x + dx_f, bar_center[1], bar_center[2] - 0.62],
+                color=self.accent_alt(), stroke_width=4.6)
+            tip = Cone(base_radius=0.068, height=0.18, direction=OUT, resolution=8)
+            tip.set_fill(self.highlight(), opacity=0.95).set_stroke(width=0.0)
+            tip.move_to([peak_x + dx_f, bar_center[1], bar_center[2] - 0.54])
             flame.add(shaft, tip)
         flame.rotate(-22 * DEGREES, axis=OUT, about_point=bar_center)
-        self.play_for_beat(0, headline.animate.set_opacity(1.0), FadeIn(bar), FadeIn(flame), frac=0.30)
+
+        b0_s, _ = self.beat_window(0)
+        self.play_to(b0_s + 0.90, headline.animate.set_opacity(1.0), FadeIn(bar), FadeIn(flame))
 
         warm_bar_mid = build_bar(heat_snaps[2])
         warm_bar_mid.rotate(-12 * DEGREES, axis=OUT, about_point=bar_center)
         self.play_for_beat(
             0, Transform(bar, warm_bar_mid),
-            Rotate(flame, angle=10 * DEGREES, axis=OUT, about_point=bar_center), frac=0.68)
+            Rotate(flame, angle=10 * DEGREES, axis=OUT, about_point=bar_center), frac=0.66)
 
         warm_bar_hot = build_bar(heat_snaps[-1])
         warm_bar_hot.rotate(-4 * DEGREES, axis=OUT, about_point=bar_center)
@@ -264,57 +368,74 @@ class RodDiscretizationScene(SciVid3DScene):
             0, Transform(bar, warm_bar_hot),
             Rotate(flame, angle=8 * DEGREES, axis=OUT, about_point=bar_center), frac=1.00)
 
-        # Beat 1: Continuous 3D temperature curtain u(x) rises along axis x.
+        # Beat 1: Silky 3D temperature curtain + glowing top ridge u(x) + 3D rod-axis line pointing to x!
         curtain = build_curtain(heat_snaps[-1])
         curtain.rotate(-4 * DEGREES, axis=OUT, about_point=bar_center)
-        u_tag = self.make_math("u(x)", color=self.accent()).move_to([-2.4, 2.25, 0.0])
-        x_tag = self.make_math("x", color=self.ink()).move_to([4.15, -1.35, 0.0])
+        rod_axis = Line(
+            [bar_center[0] - 0.52 * bar_len, bar_center[1] - 0.55, bar_center[2] - 1.42],
+            [bar_center[0] + 0.56 * bar_len, bar_center[1] - 0.55, bar_center[2] - 1.42],
+            color=self.ink(), stroke_width=2.0, stroke_opacity=0.68)
+        rod_axis.rotate(-4 * DEGREES, axis=OUT, about_point=bar_center)
+        u_tag = self.make_math("u(x)", color=self.highlight()).move_to([-2.45, 2.18, 0.0])
+        x_tag = self.make_math("x", color=self.ink()).move_to([4.18, -1.72, 0.0])
+        u_tag.set_opacity(0.0)
+        x_tag.set_opacity(0.0)
         self.add_fixed_in_frame_mobjects(u_tag, x_tag)
-        self.play_for_beat(1, FadeIn(curtain), FadeIn(u_tag), FadeIn(x_tag), frac=0.60)
+        self.play_for_beat(
+            1, FadeIn(curtain), Create(rod_axis),
+            u_tag.animate.set_opacity(1.0), x_tag.animate.set_opacity(1.0), frac=0.52)
         self.play_for_beat(
             1,
             Rotate(bar, angle=10 * DEGREES, axis=OUT, about_point=bar_center),
             Rotate(curtain, angle=10 * DEGREES, axis=OUT, about_point=bar_center),
             Rotate(flame, angle=10 * DEGREES, axis=OUT, about_point=bar_center),
-            Indicate(u_tag, color=self.highlight()),
+            Rotate(rod_axis, angle=10 * DEGREES, axis=OUT, about_point=bar_center),
+            Indicate(u_tag, color=self.highlight(), scale_factor=1.12),
             frac=1.00)
 
-        # Beat 2: Steady heat law -alpha u''(x) = q(x) with synced symbol pulses.
+        # Beat 2: Steady heat law -alpha u''(x) = q(x) with tighter word-synced pulses!
         pde = MathTex(
             r"-", r"\alpha", r"\,u''(x)", r"=", r"q(x)",
             font_size=self.font_size, color=self.ink())
-        pde.to_edge(DOWN, buff=0.42)
+        pde.to_edge(DOWN, buff=0.40)
         self.add_fixed_in_frame_mobjects(pde)
-        self.play_for_beat(2, Write(pde), frac=0.36)
+        self.play_for_beat(2, Write(pde), frac=0.28)
+        self.play_for_beat(2, pde[4].animate.set_color(self.accent_alt()), frac=0.35)
         self.play_for_beat(
             2,
-            pde[4].animate.set_color(self.accent_alt()),
-            Indicate(pde[4], color=self.accent_alt(), scale_factor=1.18),
-            Indicate(flame, color=self.highlight()),
-            frac=0.58)
+            Indicate(pde[4], color=self.accent_alt(), scale_factor=1.15),
+            Indicate(halo, color=self.accent_alt(), scale_factor=1.18),
+            frac=0.48)
+        self.play_for_beat(2, pde[1].animate.set_color(self.highlight()), frac=0.55)
         self.play_for_beat(
             2,
-            pde[1].animate.set_color(self.highlight()),
-            Indicate(pde[1], color=self.highlight(), scale_factor=1.18),
-            frac=0.78)
+            Indicate(pde[1], color=self.highlight(), scale_factor=1.15),
+            frac=0.68)
         self.play_for_beat(
             2,
+            pde[0].animate.set_color(self.accent()),
             pde[2].animate.set_color(self.accent()),
-            Indicate(pde[2], color=self.accent(), scale_factor=1.18),
-            frac=1.00)
+            frac=0.76)
+        self.play_for_beat(
+            2,
+            Indicate(pde[2], color=self.accent(), scale_factor=1.15),
+            Indicate(curtain[1], color=self.accent(), scale_factor=1.04),
+            frac=0.92)
+        self.play_for_beat(2, frac=1.00)
 
-        # Beat 3: Slice 3D bar into 8 equal segments -> pitch cleanly to 2D -> bridge anchor for Scene 2.
+        # Beat 3: LaggedStart slicing rings -> smooth 3D-to-2D pitch keeping ridge alive -> 2-phase unobstructed bridge!
         rings = VGroup()
         for k in range(9):
             xp = bar_center[0] + (k / 8.0 - 0.5) * bar_len
-            ring = Circle(radius=bar_rad + 0.08, color=self.highlight(), stroke_width=3.2)
+            ring = Circle(radius=bar_rad + 0.08, color=self.highlight(), stroke_width=2.6)
             ring.rotate(90 * DEGREES, axis=UP)
             ring.move_to([xp, bar_center[1], bar_center[2]])
             rings.add(ring)
         rings.rotate(6 * DEGREES, axis=OUT, about_point=bar_center)
-        self.play_for_beat(3, Create(rings), FadeOut(flame), frac=0.28)
+        self.play_for_beat(
+            3, LaggedStart(*[Create(r) for r in rings], lag_ratio=0.07),
+            FadeOut(flame), FadeOut(rod_axis), frac=0.26)
 
-        # Pitch camera smoothly to exact flat 2D orthographic alignment while switching to 2D grid curve.
         axes, frame, framed_ax = _make_bridge_rod_axes(self, center=(0.0, 0.35, 0.0), x_len=8.4, y_len=3.6)
         curve = axes.plot(_rod_temp, x_range=[0.0, 1.0], color=self.accent(), stroke_width=4.2)
         stems = VGroup()
@@ -324,31 +445,38 @@ class RodDiscretizationScene(SciVid3DScene):
             p0 = axes.c2p(xv, 0.0)
             p1 = axes.c2p(xv, _rod_temp(xv))
             stems.add(DashedLine(p0, p1, color=self.highlight(), stroke_width=1.8, dash_length=0.09))
-            samples.add(Dot(p1, radius=0.068, color=self.highlight()))
+            samples.add(Dot(p1, radius=0.078 if k == 2 else 0.064, color=self.highlight()))
         brace = Brace(Line(axes.c2p(3 / 8.0, 0.0), axes.c2p(4 / 8.0, 0.0)), DOWN, color=self.highlight())
-        h_lab = self.make_math("h", color=self.highlight()).next_to(brace, DOWN, buff=0.12)
-        ui_lab = self.make_math("u_i", color=self.highlight()).next_to(axes.c2p(0.28, _rod_temp(0.28)), UP + LEFT, buff=0.18)
+        h_lab = self.make_math("h", color=self.highlight()).next_to(brace, DOWN, buff=0.10)
+        ui_lab = self.make_math("u_i", color=self.highlight()).next_to(
+            axes.c2p(0.25, _rod_temp(0.25)), UP + LEFT, buff=0.16)
 
-        self.move_camera(phi=0 * DEGREES, theta=-90 * DEGREES, run_time=0.85,
-                         added_anims=[FadeOut(bar), FadeOut(curtain), FadeOut(rings), FadeOut(u_tag), FadeOut(x_tag)])
-        self._used_s += 0.85
-        self.play_for_beat(
-            3, Create(framed_ax), Create(curve), Create(stems), FadeIn(samples),
-            FadeIn(brace), FadeIn(h_lab), FadeIn(ui_lab), frac=0.76)
+        # Keep ridge alive while pitching to flat 2D, settle curve FIRST, then reveal stems/dots on curve!
+        self.move_camera(
+            phi=0 * DEGREES, theta=-90 * DEGREES, run_time=0.75,
+            added_anims=[FadeOut(bar), FadeOut(curtain[0]), FadeOut(rings), FadeOut(u_tag), FadeOut(x_tag)])
+        self._used_s += 0.75
+        self.play_for_beat(3, FadeIn(framed_ax), Transform(curtain[1], curve), frac=0.52)
+        self.play_for_beat(3, Create(stems), FadeIn(samples), FadeIn(brace), FadeIn(h_lab), frac=0.72)
+        self.play_for_beat(3, FadeIn(ui_lab), Indicate(samples[2], color=self.highlight()), frac=0.88)
 
-        # Outgoing pixel-locked bridge anchor matching Scene 2 frame 0 (moving dot WITH curve, zero mid-flight detach)!
+        # Clean 2-phase outgoing bridge: (a) clear stems/other dots FIRST, (b) unobstructed glide to Scene 2 anchor!
+        keep_dot = samples[2]
+        other_dots = VGroup(*[samples[k] for k in range(9) if k != 2])
         bridge_ax, bridge_fr, bridge_grp = _make_bridge_rod_axes(self, center=(-2.15, -0.05, 0.0), x_len=7.4, y_len=4.1)
         bridge_curve = bridge_ax.plot(_rod_temp, x_range=[0.0, 1.0], color=self.accent(), stroke_width=4.2)
-        src_dot = Dot(axes.c2p(0.28, _rod_temp(0.28)), radius=0.095, color=self.highlight())
-        bridge_dot = Dot(bridge_ax.c2p(0.28, _rod_temp(0.28)), radius=0.095, color=self.highlight())
-        self.add(src_dot)
+        bridge_dot = Dot(bridge_ax.c2p(0.25, _rod_temp(0.25)), radius=0.095, color=self.highlight())
+
+        t_end = self.cue_seconds() - 0.25
         self.play_to(
-            self.cue_seconds() - 0.35,
-            FadeOut(headline), FadeOut(pde), FadeOut(stems), FadeOut(samples),
-            FadeOut(brace), FadeOut(h_lab), FadeOut(ui_lab),
+            max(self._used_s + 0.30, t_end - 0.62),
+            FadeOut(headline), FadeOut(pde), FadeOut(stems), FadeOut(other_dots),
+            FadeOut(brace), FadeOut(h_lab), FadeOut(ui_lab))
+        self.play_to(
+            t_end,
             Transform(framed_ax, bridge_grp),
-            Transform(curve, bridge_curve),
-            Transform(src_dot, bridge_dot))
+            Transform(curtain[1], bridge_curve),
+            Transform(keep_dot, bridge_dot))
         self.pad_to_cue()
 
 
@@ -366,56 +494,58 @@ class CentralStencilScene(SciVidScene):
             LEFT, Line, MathTex, Polygon, RIGHT, Transform, UP, ValueTracker,
             VGroup, Write, always_redraw)
 
-        # Incoming pixel-locked anchor matching Scene 1 end frame!
+        # Incoming pixel-locked anchor matching Scene 1 end frame (exact grid point x_mid = 0.25)!
         axes_full, frame_full, framed_full = _make_bridge_rod_axes(
-            self, center=(-2.15, -0.05, 0.0), x_range=(0.0, 1.0, 0.125),
-            y_range=(0.0, 2.3, 0.5), x_len=7.4, y_len=4.1)
+            self, center=(-2.15, -0.05, 0.0), x_range=(0.0, 1.0, 0.25),
+            y_range=(0.0, 2.05, 0.5), x_len=7.4, y_len=4.1)
         curve_full = axes_full.plot(_rod_temp, x_range=[0.0, 1.0], color=self.accent(), stroke_width=4.2)
-        x_mid = 0.28
+        x_mid = 0.25
         y_mid = _rod_temp(x_mid)
         slope = _rod_deriv(x_mid)
         mid_dot = Dot(axes_full.c2p(x_mid, y_mid), radius=0.095, color=self.highlight())
         self.add(framed_full, curve_full, mid_dot)
 
         headline = self.make_text("Looking both ways cancels the slope error")
-        headline.to_edge(UP, buff=0.45)
+        headline.to_edge(UP, buff=0.42)
 
-        # Zoomed local window around x_i = 0.28 where curvature u'' = -24.6 makes slope contrast vivid!
+        # Zoomed local window around exact grid node x_i = 0.25 (h = 0.16 -> 0.08 stays well inside frame!)
         axes, frame, framed = _make_bridge_rod_axes(
-            self, center=(-2.15, -0.05, 0.0), x_range=(0.06, 0.56, 0.125),
-            y_range=(0.60, 2.38, 0.35), x_len=7.4, y_len=4.1)
-        curve_zoom = axes.plot(_rod_temp, x_range=[0.07, 0.54], color=self.ink(), stroke_width=4.0)
+            self, center=(-2.15, 0.08, 0.0), x_range=(0.02, 0.54, 0.13),
+            y_range=(0.18, 2.05, 0.45), x_len=7.4, y_len=3.95)
+        curve_zoom = axes.plot(_rod_temp, x_range=[0.04, 0.51], color=self.ink(), stroke_width=3.8, stroke_opacity=0.84)
         mid_dot_zoom = Dot(axes.c2p(x_mid, y_mid), radius=0.095, color=self.highlight(), z_index=6)
 
-        tan_line = Line(
-            axes.c2p(x_mid - 0.14, y_mid - 0.14 * slope),
-            axes.c2p(x_mid + 0.14, y_mid + 0.14 * slope),
-            color=self.highlight(), stroke_width=4.0, z_index=3)
+        tan_line = DashedLine(
+            axes.c2p(x_mid - 0.12, y_mid - 0.12 * slope),
+            axes.c2p(x_mid + 0.12, y_mid + 0.12 * slope),
+            color=self.highlight(), stroke_width=4.2, dash_length=0.14, z_index=3)
         drop_mid = DashedLine(
-            axes.c2p(x_mid, 0.60), axes.c2p(x_mid, y_mid),
+            axes.c2p(x_mid, 0.18), axes.c2p(x_mid, y_mid),
             color=self.highlight(), stroke_width=1.8, dash_length=0.09)
-        xi_lab = self.make_math("x_i", color=self.highlight()).next_to(axes.c2p(x_mid, 0.60), DOWN, buff=0.18)
+        xi_lab = self.make_math("x_i", color=self.highlight()).next_to(
+            axes.c2p(x_mid, 0.18), UP + RIGHT, buff=0.12)
 
-        tag_tan = self.make_text("True slope", color=self.highlight())
-        tag_fwd = self.make_text("Forward", color=self.accent_alt())
-        tag_cen = self.make_text("Central", color=self.accent())
+        tag_tan = _legend_entry(self, "True slope", self.highlight(), dashed=True)
+        tag_fwd = _legend_entry(self, "Forward", self.accent_alt(), dashed=False)
+        tag_cen = _legend_entry(self, "Central", self.accent(), dashed=False)
         eq = MathTex(
             r"u'(x_i)", r"\approx", r"\frac{u_{i+1} - u_{i-1}}{2h}",
             font_size=self.font_size, color=self.accent())
-        right_col = VGroup(tag_tan, tag_fwd, tag_cen, eq).arrange(DOWN, aligned_edge=LEFT, buff=0.48)
-        right_col.move_to([4.05, 0.05, 0.0])
+        right_col = VGroup(tag_tan, tag_fwd, tag_cen, eq).arrange(DOWN, aligned_edge=LEFT, buff=0.46)
+        right_col.move_to([4.12, 0.08, 0.0])
 
-        # Beat 0: Zoom onto grid point x_i and draw the gold true tangent slope.
-        self.play_for_beat(
-            0, FadeIn(headline),
+        # Beat 0: Crisp zoom onto x_i = 0.25 and reveal dashed gold true tangent slope.
+        b0_s, _ = self.beat_window(0)
+        self.play_to(
+            b0_s + 1.05, FadeIn(headline),
             Transform(framed_full, framed),
             Transform(curve_full, curve_zoom),
-            Transform(mid_dot, mid_dot_zoom), frac=0.52)
+            Transform(mid_dot, mid_dot_zoom))
         self.play_for_beat(
             0, Create(tan_line), Create(drop_mid), FadeIn(xi_lab), FadeIn(tag_tan), frac=1.00)
 
-        # Beat 1: Forward line links x_i to right neighbor u_{i+1} and visibly tilts off the curve.
-        h_tr = ValueTracker(0.18)
+        # Beat 1: Forward guess links x_i to right neighbor u_{i+1} and visibly tilts off the curve.
+        h_tr = ValueTracker(0.16)
         fwd_line = always_redraw(lambda: Line(
             axes.c2p(x_mid, y_mid),
             axes.c2p(x_mid + h_tr.get_value(), _rod_temp(x_mid + h_tr.get_value())),
@@ -429,13 +559,13 @@ class CentralStencilScene(SciVidScene):
             axes.c2p(x_mid + h_tr.get_value(), _rod_temp(x_mid + h_tr.get_value())),
             radius=0.088, color=self.accent_alt(), z_index=6))
         ur_lab = self.make_math("u_{i+1}", color=self.accent_alt())
-        ur_lab.next_to(axes.c2p(x_mid + 0.18, _rod_temp(x_mid + 0.18)), UP + RIGHT, buff=0.14)
+        ur_lab.next_to(axes.c2p(x_mid + 0.16, _rod_temp(x_mid + 0.16)), DOWN + RIGHT, buff=0.14)
         self.play_for_beat(
             1, Create(fwd_line), FadeIn(fwd_wedge), FadeIn(right_dot),
-            FadeIn(ur_lab), FadeIn(tag_fwd), frac=0.72)
+            FadeIn(ur_lab), FadeIn(tag_fwd), frac=0.68)
         self.play_for_beat(1, Indicate(fwd_line, color=self.accent_alt()), frac=1.00)
 
-        # Beat 2: Step both left to u_{i-1} and right to u_{i+1} -> Central line aligns with True slope!
+        # Beat 2: Looking both ways cancels the tilt -> Central chord + explicit 2h span brace below axis!
         left_dot = always_redraw(lambda: Dot(
             axes.c2p(x_mid - h_tr.get_value(), _rod_temp(x_mid - h_tr.get_value())),
             radius=0.088, color=self.accent(), z_index=6))
@@ -444,34 +574,69 @@ class CentralStencilScene(SciVidScene):
             axes.c2p(x_mid + h_tr.get_value(), _rod_temp(x_mid + h_tr.get_value())),
             color=self.accent(), stroke_width=4.6, z_index=4))
         ul_lab = self.make_math("u_{i-1}", color=self.accent())
-        ul_lab.next_to(axes.c2p(x_mid - 0.18, _rod_temp(x_mid - 0.18)), DOWN + RIGHT, buff=0.14)
+        ul_lab.next_to(axes.c2p(x_mid - 0.16, _rod_temp(x_mid - 0.16)), DOWN + RIGHT, buff=0.14)
         span_brace = Brace(
-            Line(axes.c2p(x_mid - 0.18, 0.68), axes.c2p(x_mid + 0.18, 0.68)),
-            UP, color=self.accent())
+            Line(axes.c2p(x_mid - 0.16, 0.18), axes.c2p(x_mid + 0.16, 0.18)),
+            DOWN, color=self.accent())
+        span_2h = self.make_math("2h", color=self.accent()).next_to(span_brace, DOWN, buff=0.10)
+
         self.play_for_beat(
             2, FadeIn(left_dot), FadeIn(ul_lab), Create(cen_line),
-            FadeOut(fwd_wedge), FadeIn(tag_cen), frac=0.52)
-        self.play_for_beat(2, Write(eq), FadeIn(span_brace), frac=0.82)
+            FadeOut(fwd_wedge), FadeIn(tag_cen), frac=0.45)
+        self.play_for_beat(2, FadeIn(span_brace), FadeIn(span_2h), Write(eq), frac=0.80)
         self.play_for_beat(2, Indicate(eq[0], color=self.highlight()), Indicate(eq[2], color=self.accent()), frac=1.00)
 
-        # Beat 3: Halve spacing h -> Central snaps onto True slope -> morph smoothly into 6-node chain for Scene 3!
-        self.play_for_beat(3, FadeOut(span_brace), FadeOut(ul_lab), FadeOut(ur_lab),
-                           h_tr.animate.set_value(0.09), frac=0.58)
+        # Beat 3: Clear side labels fast -> 2h brace contracts in lockstep as h halves -> clean 2-phase bridge!
+        self.play_for_beat(3, FadeOut(ul_lab), FadeOut(ur_lab), frac=0.14)
+        self.remove(span_brace, span_2h)
+        span_brace_live = always_redraw(lambda: Brace(
+            Line(
+                axes.c2p(x_mid - h_tr.get_value(), 0.18),
+                axes.c2p(x_mid + h_tr.get_value(), 0.18)),
+            DOWN, color=self.accent()))
+        static_2h_lbl = self.make_math("2h", color=self.accent())
+        span_2h_live = always_redraw(lambda: static_2h_lbl.copy().next_to(
+            Brace(
+                Line(
+                    axes.c2p(x_mid - h_tr.get_value(), 0.18),
+                    axes.c2p(x_mid + h_tr.get_value(), 0.18)),
+                DOWN, color=self.accent()),
+            DOWN, buff=0.10))
+        self.add(span_brace_live, span_2h_live)
+        self.play_for_beat(3, h_tr.animate.set_value(0.08), frac=0.58)
+        self.remove(span_brace_live, span_2h_live)
+        span_brace_end = Brace(
+            Line(axes.c2p(x_mid - 0.08, 0.18), axes.c2p(x_mid + 0.08, 0.18)),
+            DOWN, color=self.accent())
+        span_2h_end = self.make_math("2h", color=self.accent()).next_to(span_brace_end, DOWN, buff=0.10)
+        self.add(span_brace_end, span_2h_end)
+
+        # Snapshot static copies of the 3 dots so we can morph them smoothly without always_redraw fighting!
+        d_l = Dot(axes.c2p(x_mid - 0.08, _rod_temp(x_mid - 0.08)), radius=0.088, color=self.accent())
+        d_m = Dot(axes.c2p(x_mid, y_mid), radius=0.095, color=self.highlight())
+        d_r = Dot(axes.c2p(x_mid + 0.08, _rod_temp(x_mid + 0.08)), radius=0.088, color=self.accent_alt())
+        self.add(d_l, d_m, d_r)
+        self.remove(left_dot, mid_dot, right_dot)
 
         xs = [-5.5 + 0.92 * k for k in range(6)]
         b_wire, b_dots, b_box = _make_bridge_chain(self, xs, y_pos=0.55, bracket_center_idx=1)
+
+        t_end = self.cue_seconds() - 0.25
         self.play_to(
-            self.cue_seconds() - 0.35,
+            max(self._used_s + 0.30, t_end - 0.58),
             FadeOut(headline), FadeOut(framed_full), FadeOut(curve_full),
             FadeOut(tan_line), FadeOut(fwd_line), FadeOut(cen_line),
             FadeOut(drop_mid), FadeOut(xi_lab), FadeOut(right_col),
-            FadeOut(left_dot), FadeOut(mid_dot), FadeOut(right_dot),
-            Create(b_wire), FadeIn(b_dots), FadeIn(b_box))
+            FadeOut(span_brace_end), FadeOut(span_2h_end))
+        self.play_to(
+            t_end,
+            Transform(d_l, b_dots[0]), Transform(d_m, b_dots[1]), Transform(d_r, b_dots[2]),
+            Create(b_wire), FadeIn(b_dots[3]), FadeIn(b_dots[4]), FadeIn(b_dots[5]), FadeIn(b_box))
         self.pad_to_cue()
 
 
 # ---------------------------------------------------------------------------
-# Scene 3: [1,-2,1] -> [-1,2,-1] Sign Flip -> Tridiagonal Matrix -> Thomas Sweep
+# Scene 3: [1,-2,1] -> [-1,2,-1] + f=q/alpha -> Real Thomas Solve & Pivots
 # ---------------------------------------------------------------------------
 
 class TridiagonalBvpScene(SciVidScene):
@@ -480,8 +645,9 @@ class TridiagonalBvpScene(SciVidScene):
 
     def construct(self):
         from manim import (
-            Create, Dot, DOWN, FadeIn, FadeOut, Indicate, LEFT, Line,
-            MathTex, Rectangle, RIGHT, Square, Transform, UP, VGroup, Write)
+            Create, Dot, DOWN, FadeIn, FadeOut, FadeTransform, GrowFromEdge,
+            Indicate, LEFT, Line, ManimColor, MathTex, Rectangle, RIGHT,
+            Square, Transform, UP, VGroup, Write)
 
         # Incoming pixel-locked anchor matching Scene 2 end frame!
         chain_y = 0.55
@@ -489,131 +655,197 @@ class TridiagonalBvpScene(SciVidScene):
         wire, node_dots, stencil_box = _make_bridge_chain(self, xs, y_pos=chain_y, bracket_center_idx=1)
         self.add(wire, node_dots, stencil_box)
 
-        headline = self.make_text("Local bend builds a tridiagonal system")
-        headline.to_edge(UP, buff=0.45)
+        headline = self.make_text("Three points build a fast matrix")
+        headline.to_edge(UP, buff=0.42)
 
-        # Beat 0: 1, -2, 1 pop in one by one + bottom second-derivative equation.
-        w_l = self.make_math("1", color=self.highlight()).move_to([xs[0], chain_y + 0.92, 0.0])
-        w_m = self.make_math("-2", color=self.accent_alt()).move_to([xs[1], chain_y + 0.92, 0.0])
-        w_r = self.make_math("1", color=self.highlight()).move_to([xs[2], chain_y + 0.92, 0.0])
-        weights = VGroup(w_l, w_m, w_r)
-
+        # Beat 0: Write second-derivative formula first, then pop 1, -2, 1 cleanly right as spoken!
         eq = MathTex(
             r"u''(x_i)", r"\approx", r"\frac{u_{i-1} - 2u_i + u_{i+1}}{h^{2}}",
             font_size=self.font_size, color=self.ink())
-        eq.to_edge(DOWN, buff=0.42)
+        eq.to_edge(DOWN, buff=0.38)
 
-        self.play_for_beat(0, FadeIn(headline), FadeIn(w_l), frac=0.28)
-        self.play_for_beat(0, FadeIn(w_m), frac=0.48)
-        self.play_for_beat(0, FadeIn(w_r), Write(eq), frac=0.80)
-        self.play_for_beat(0, Indicate(eq[0], color=self.accent()), Indicate(eq[2], color=self.highlight()), frac=1.00)
+        w_l = self.make_math("1", color=self.highlight()).move_to([xs[0], chain_y + 0.92, 0.0])
+        w_m = self.make_math("-2", color=self.accent_alt()).move_to([xs[1], chain_y + 0.92, 0.0])
+        w_r = self.make_math("1", color=self.highlight()).move_to([xs[2], chain_y + 0.92, 0.0])
 
-        # Beat 1: Name the stencil and flip sign to [-1, 2, -1] to match -alpha u'' = q!
+        b0_s, _ = self.beat_window(0)
+        self.play_to(b0_s + 0.85, FadeIn(headline))
+        self.play_for_beat(0, Write(eq), frac=0.52)
+        self.play_for_beat(0, FadeIn(w_l), frac=0.68)
+        self.play_for_beat(0, FadeIn(w_m), frac=0.80)
+        self.play_for_beat(0, FadeIn(w_r), frac=0.90)
+        self.play_for_beat(0, Indicate(eq[2], color=self.highlight(), scale_factor=1.08), frac=1.00)
+
+        # Beat 1: Name stencil, FadeTransform sign flip -> [-1, 2, -1], and show scaled heat f = q / alpha!
         chain_label = self.make_text("Three-point stencil", color=self.highlight())
-        chain_label.move_to([-3.2, -0.85, 0.0])
+        chain_label.move_to([-3.20, -0.85, 0.0])
+        f_def = MathTex(r"f", r"=", r"\frac{q}{\alpha}", font_size=self.font_size, color=self.accent_alt())
+        f_def.move_to([-3.20, -1.78, 0.0])
+
         w_l2 = self.make_math("-1", color=self.highlight()).move_to([xs[0], chain_y + 0.92, 0.0])
         w_m2 = self.make_math("2", color=self.accent()).move_to([xs[1], chain_y + 0.92, 0.0])
         w_r2 = self.make_math("-1", color=self.highlight()).move_to([xs[2], chain_y + 0.92, 0.0])
-        self.play_for_beat(1, FadeIn(chain_label), frac=0.40)
-        self.play_for_beat(
-            1,
-            Transform(w_l, w_l2), Transform(w_m, w_m2), Transform(w_r, w_r2),
-            frac=1.00)
-        stencil_grp = VGroup(stencil_box, w_l, w_m, w_r)
 
-        # Beat 2: Build (1/h^2) 4x4 tridiagonal matrix A u = f row by row as stencil sweeps interior points!
+        self.play_for_beat(1, FadeIn(chain_label), frac=0.30)
+        self.play_for_beat(
+            1, FadeTransform(w_l, w_l2), FadeTransform(w_m, w_m2), FadeTransform(w_r, w_r2), frac=0.66)
+        self.play_for_beat(1, Write(f_def), frac=1.00)
+        stencil_grp = VGroup(stencil_box, w_l2, w_m2, w_r2)
+
+        # Beat 2: Build (1/h^2) 4x4 tridiagonal matrix A u = f with thin brackets & faint zeros!
         n = 4
-        cell = 0.80
-        mat_cx, mat_cy = 3.55, 0.35
+        cell = 0.86
+        mat_cx, mat_cy = 3.55, 0.25
         grid_cells = VGroup()
+        zero_entries = VGroup()
         row_groups = []
+        diag_vals = []
         subdiag_vals = []
         for r in range(n):
             row_grp = VGroup()
             for c in range(n):
                 cx = mat_cx + (c - 1.5) * cell
                 cy = mat_cy + (1.5 - r) * cell
-                sq = Square(side_length=cell * 0.92, stroke_color=self.ink(), stroke_width=1.4)
+                sq = Square(side_length=cell * 0.92, stroke_color=self.ink(), stroke_width=1.2, stroke_opacity=0.65)
                 sq.move_to([cx, cy, 0.0])
                 if r == c:
-                    sq.set_fill(self.accent(), opacity=0.28)
+                    sq.set_fill(self.accent(), opacity=0.26)
                     val = self.make_math("2", color=self.accent()).move_to([cx, cy, 0.0])
                     row_grp.add(val)
+                    diag_vals.append(val)
                 elif abs(r - c) == 1:
-                    sq.set_fill(self.highlight(), opacity=0.20)
+                    sq.set_fill(self.highlight(), opacity=0.18)
                     val = self.make_math("-1", color=self.highlight()).move_to([cx, cy, 0.0])
                     row_grp.add(val)
                     if r == c + 1:
                         subdiag_vals.append(val)
                 else:
-                    sq.set_fill(self.ink(), opacity=0.04)
+                    sq.set_fill(self.ink(), opacity=0.03)
+                    z = self.make_math("0", color=self.ink()).set_opacity(0.22).move_to([cx, cy, 0.0])
+                    zero_entries.add(z)
                 grid_cells.add(sq)
             row_groups.append(row_grp)
 
-        prefactor = self.make_math(r"\frac{1}{h^{2}}", color=self.ink())
-        prefactor.next_to(grid_cells, LEFT, buff=0.26)
+        # Sleek matrix brackets flanking the 4x4 grid
+        hw = 0.5 * n * cell + 0.14
+        hh = 0.5 * n * cell + 0.06
+        tick = 0.18
+        br_l = VGroup(
+            Line([mat_cx - hw, mat_cy - hh, 0], [mat_cx - hw, mat_cy + hh, 0], color=self.ink(), stroke_width=2.6),
+            Line([mat_cx - hw, mat_cy + hh, 0], [mat_cx - hw + tick, mat_cy + hh, 0], color=self.ink(), stroke_width=2.6),
+            Line([mat_cx - hw, mat_cy - hh, 0], [mat_cx - hw + tick, mat_cy - hh, 0], color=self.ink(), stroke_width=2.6),
+        )
+        br_r = VGroup(
+            Line([mat_cx + hw, mat_cy - hh, 0], [mat_cx + hw, mat_cy + hh, 0], color=self.ink(), stroke_width=2.6),
+            Line([mat_cx + hw - tick, mat_cy + hh, 0], [mat_cx + hw, mat_cy + hh, 0], color=self.ink(), stroke_width=2.6),
+            Line([mat_cx + hw - tick, mat_cy - hh, 0], [mat_cx + hw, mat_cy - hh, 0], color=self.ink(), stroke_width=2.6),
+        )
+        brackets = VGroup(br_l, br_r)
+
+        prefactor = MathTex(
+            r"A", r"=", r"\frac{1}{h^{2}}",
+            font_size=self.font_size, color=self.ink())
+        prefactor[0].set_color(self.accent())
+        prefactor.next_to(br_l, LEFT, buff=0.18)
         sys_eq = MathTex(
             r"A", r"\mathbf{u}", r"=", r"\mathbf{f}",
             font_size=self.font_size, color=self.ink())
         sys_eq[0].set_color(self.accent())
         sys_eq[1].set_color(self.highlight())
         sys_eq[3].set_color(self.accent_alt())
-        sys_eq.next_to(grid_cells, UP, buff=0.30)
+        sys_eq.next_to(grid_cells, UP, buff=0.28)
 
-        self.play_for_beat(2, FadeIn(grid_cells), FadeIn(prefactor), Write(sys_eq), FadeIn(row_groups[0]), frac=0.32)
+        # Pulse fixed zero endpoints first as "With both ends held at zero" is spoken!
+        self.play_for_beat(
+            2, Indicate(node_dots[0], color=self.ink(), scale_factor=1.35),
+            Indicate(node_dots[-1], color=self.ink(), scale_factor=1.35),
+            FadeIn(grid_cells), FadeIn(brackets), FadeIn(zero_entries),
+            FadeIn(prefactor), Write(sys_eq), FadeIn(row_groups[0]), frac=0.30)
         for step in range(1, 4):
             dx = xs[step + 1] - xs[step]
             self.play_for_beat(
                 2, stencil_grp.animate.shift(RIGHT * dx), FadeIn(row_groups[step]),
-                frac=0.32 + 0.18 * step)
+                frac=0.30 + 0.14 * step)
+        # Sequential word-synced pulses on A (1/h^2), u, f!
         self.play_for_beat(
-            2, Indicate(sys_eq[0], color=self.accent()),
-            Indicate(sys_eq[1], color=self.highlight()),
-            Indicate(sys_eq[3], color=self.accent_alt()), frac=1.00)
+            2, Indicate(sys_eq[0], color=self.accent()), Indicate(prefactor, color=self.accent()), frac=0.80)
+        self.play_for_beat(2, Indicate(sys_eq[1], color=self.highlight()), frac=0.90)
+        self.play_for_beat(2, Indicate(sys_eq[3], color=self.accent_alt()), frac=1.00)
 
-        # Beat 3: Live Thomas forward elimination + back-substitution raising warm rod temperatures -> bridge to Scene 4!
+        # Beat 3: REAL Thomas elimination updating pivots 2 -> 3/2 -> 4/3 -> 5/4 + upward back-substitution!
+        _, _, u_sol, _ = _rod_bvp_4node_solution(alpha=1.0)
+        u_peak = max(1e-9, float(np.max(u_sol)))
+        bar_heights = [1.15 * float(v) / u_peak for v in u_sol]
+
         sweep_bar = Rectangle(
             width=n * cell + 0.14, height=cell * 0.94,
             color=self.highlight(), stroke_width=3.2)
         sweep_bar.move_to([mat_cx, mat_cy + 1.5 * cell, 0.0])
-        self.play_for_beat(3, FadeIn(sweep_bar), frac=0.14)
-        for idx, sub_val in enumerate(subdiag_vals):
-            target_y = mat_cy + (1.5 - (idx + 1)) * cell
+
+        self.play_for_beat(
+            3, FadeIn(sweep_bar), FadeOut(w_l2), FadeOut(w_m2), FadeOut(w_r2),
+            FadeOut(stencil_box), FadeOut(chain_label), FadeOut(f_def), frac=0.14)
+
+        pivot_labels = ["3/2", "4/3", "5/4"]
+        new_pivots = []
+        for idx, (sub_val, p_str) in enumerate(zip(subdiag_vals, pivot_labels)):
+            r_idx = idx + 1
+            target_y = mat_cy + (1.5 - r_idx) * cell
+            p_mob = self.make_math(p_str, color=self.accent()).move_to(diag_vals[r_idx].get_center())
+            new_pivots.append(p_mob)
             self.play_for_beat(
                 3, sweep_bar.animate.move_to([mat_cx, target_y, 0.0]),
-                sub_val.animate.set_opacity(0.18), frac=0.22 + 0.10 * idx)
+                sub_val.animate.set_opacity(0.14),
+                FadeTransform(diag_vals[r_idx], p_mob),
+                frac=0.24 + 0.10 * idx)
 
-        # Back-substitution lights up solved interior rod temperatures cleanly after stencil box & weights clear!
+        # Upward back-substitution: sweep bar rises row 3 -> 0 while each Thomas-solved bar grows in lockstep!
         solved_bars = VGroup()
-        heights = [0.68, 1.05, 0.92, 0.56]
+        top_pts = [[xs[0], chain_y, 0.0]]
         for k in range(4):
-            bh = heights[k]
-            bar = Rectangle(width=0.24, height=bh, stroke_width=0.0)
-            bar.set_fill(self.accent_alt() if bh > 0.9 else self.highlight(), opacity=0.82)
-            bar.move_to([xs[k + 1], chain_y + 0.14 + 0.5 * bh, 0.0])
+            bh = bar_heights[k]
+            bar = Rectangle(width=0.26, height=bh, stroke_width=0.0)
+            bar.set_fill(ManimColor(_heat_hex(float(u_sol[k]) / u_peak)), opacity=0.90)
+            bar.move_to([xs[k + 1], chain_y + 0.12 + 0.5 * bh, 0.0])
             solved_bars.add(bar)
-        self.play_for_beat(
-            3, FadeOut(w_l), FadeOut(w_m), FadeOut(w_r), stencil_box.animate.set_opacity(0.0), frac=0.56)
-        self.play_for_beat(
-            3, sweep_bar.animate.set_color(self.accent()).move_to([mat_cx, mat_cy + 1.5 * cell, 0.0]),
-            FadeIn(solved_bars), frac=0.78)
+            top_pts.append([xs[k + 1], chain_y + 0.12 + bh, 0.0])
+        top_pts.append([xs[-1], chain_y, 0.0])
 
-        # Outgoing pixel-locked bridge anchor matching Scene 4 frame 0 (6-node chain centered at [-2.35, 0.35, 0], width 2.85)!
+        for rev_i, k in enumerate((3, 2, 1, 0)):
+            target_y = mat_cy + (1.5 - k) * cell
+            self.play_for_beat(
+                3, sweep_bar.animate.set_color(self.accent()).move_to([mat_cx, target_y, 0.0]),
+                GrowFromEdge(solved_bars[k], DOWN),
+                frac=0.56 + 0.07 * rev_i)
+
+        profile = VGroup(*[
+            Line(top_pts[i], top_pts[i + 1], color=self.highlight(), stroke_width=3.2)
+            for i in range(len(top_pts) - 1)
+        ])
+        self.play_for_beat(3, Create(profile), frac=0.88)
+
+        # Clean 2-phase outgoing bridge: (a) clear matrix/bars/eq FIRST, (b) glide chain cleanly to Scene 4!
         xs_s4 = [-2.35 + (k - 2.5) * (2.85 / 5.0) for k in range(6)]
         b4_wire, b4_dots, b4_box = _make_bridge_chain(self, xs_s4, y_pos=0.35, bracket_center_idx=2)
+        rem_rows = VGroup(
+            diag_vals[0], *new_pivots,
+            *[m for rg in row_groups for m in rg if m not in diag_vals],
+        )
+
+        t_end = self.cue_seconds() - 0.25
         self.play_to(
-            self.cue_seconds() - 0.35,
-            FadeOut(headline), FadeOut(eq), FadeOut(chain_label),
-            FadeOut(grid_cells), FadeOut(prefactor), FadeOut(sys_eq),
-            FadeOut(sweep_bar), FadeOut(solved_bars),
-            *[FadeOut(rg) for rg in row_groups],
-            Transform(wire, b4_wire), Transform(node_dots, b4_dots),
-            Transform(stencil_box, b4_box))
+            max(self._used_s + 0.30, t_end - 0.58),
+            FadeOut(headline), FadeOut(eq), FadeOut(grid_cells), FadeOut(brackets),
+            FadeOut(zero_entries), FadeOut(prefactor), FadeOut(sys_eq),
+            FadeOut(sweep_bar), FadeOut(solved_bars), FadeOut(profile), FadeOut(rem_rows))
+        self.play_to(
+            t_end,
+            Transform(wire, b4_wire), Transform(node_dots, b4_dots), FadeIn(b4_box))
         self.pad_to_cue()
 
 
 # ---------------------------------------------------------------------------
-# Scene 4: 2D Square Plate -> Sign-Consistent +4/-1 Stencil -> Real 3D Surface
+# Scene 4: 2D Square Plate -> Pure Symmetric Jacobi 3D Thermal Mountain
 # ---------------------------------------------------------------------------
 
 class FivePointGridScene(SciVid3DScene):
@@ -622,9 +854,10 @@ class FivePointGridScene(SciVid3DScene):
 
     def construct(self):
         from manim import (
-            Axes, Create, Cube, DEGREES, Dot, DOWN, FadeIn, FadeOut, Indicate,
-            LEFT, Line, ManimColor, MathTex, OUT, RIGHT, Rotate, Square,
-            Surface, Transform, UP, VGroup, Write)
+            Axes, Circle, Create, Cube, DEGREES, DOWN, FadeIn, FadeOut,
+            Indicate, LEFT, Line, ManimColor, MathTex, OUT,
+            ParametricFunction, RIGHT, Rotate, Square, Surface, Tex,
+            Transform, UP, VGroup, Write)
 
         self.set_camera_orientation(phi=0 * DEGREES, theta=-90 * DEGREES)
 
@@ -637,11 +870,11 @@ class FivePointGridScene(SciVid3DScene):
         self.add(wire_in, dots_in, box_in)
 
         headline = self.make_text("Four neighbors balance every point on a plate")
-        headline.to_edge(UP, buff=0.45)
+        headline.to_edge(UP, buff=0.42)
         headline.set_opacity(0.0)
         self.add_fixed_in_frame_mobjects(headline)
 
-        # Beat 0: Extrude 1D horizontal chain into flat 6x6 square plate with row i and column j labels!
+        # Beat 0: Crisp 0.9s headline + 6x6 plate extrusion (no 6-second ghost crawl!).
         n6 = 6
         cell = side / n6
         grid_sq = VGroup()
@@ -651,40 +884,64 @@ class FivePointGridScene(SciVid3DScene):
                 cx = c_3d[0] + (j - 2.5) * cell
                 cy = c_3d[1] + (2.5 - i) * cell
                 centers[i][j] = np.array([cx, cy, 0.0])
-                sq = Square(side_length=cell * 0.94, stroke_color=self.ink(), stroke_width=1.2)
-                sq.set_fill(ManimColor(_heat_hex(0.05)), opacity=0.80)
+                sq = Square(side_length=cell * 0.94, stroke_color=self.ink(), stroke_width=1.1, stroke_opacity=0.75)
+                sq.set_fill(ManimColor(_heat_hex(0.02)), opacity=0.85)
                 sq.move_to(centers[i][j])
                 grid_sq.add(sq)
 
         i_lab = self.make_math("i", color=self.highlight()).move_to([c_3d[0] - side / 2.0 - 0.36, c_3d[1], 0.0])
         j_lab = self.make_math("j", color=self.accent()).move_to([c_3d[0], c_3d[1] + side / 2.0 + 0.36, 0.0])
+        i_lab.set_opacity(0.0)
+        j_lab.set_opacity(0.0)
         self.add_fixed_in_frame_mobjects(i_lab, j_lab)
-        self.play_for_beat(
-            0, headline.animate.set_opacity(1.0), FadeIn(grid_sq), FadeIn(i_lab), FadeIn(j_lab),
-            FadeOut(wire_in), FadeOut(dots_in), FadeOut(box_in), frac=1.00)
 
-        # Beat 1: Horizontal + vertical 1D stencils merge into glowing 5-point plus -> Center: +4, Neighbors: -1!
+        b0_s, _ = self.beat_window(0)
+        self.play_to(
+            b0_s + 1.05, headline.animate.set_opacity(1.0), FadeIn(grid_sq),
+            FadeOut(wire_in), FadeOut(dots_in), FadeOut(box_in))
+        edge_border = Square(side_length=side, color=self.accent(), stroke_width=3.2).move_to(c_3d)
+        self.play_for_beat(0, Create(edge_border), frac=0.52)
+        self.play_for_beat(
+            0, FadeOut(edge_border), i_lab.animate.set_opacity(1.0), j_lab.animate.set_opacity(1.0), frac=0.85)
+        self.play_for_beat(0, Indicate(i_lab, color=self.highlight()), Indicate(j_lab, color=self.accent()), frac=1.00)
+
+        # Beat 1: Glowing 5-point plus + proper math signs Center: +4, Neighbors: -1 + mini right-side plus glyph!
         ci, cj = 2, 2
         p_c = centers[ci][cj]
         cross = VGroup()
         for di, dj in ((-1, 0), (1, 0), (0, -1), (0, 1)):
             p_n = centers[ci + di][cj + dj]
-            cross.add(Line(p_c, p_n, color=self.highlight(), stroke_width=4.5))
+            cross.add(Line(p_c, p_n, color=self.highlight(), stroke_width=4.4))
             nb = Square(side_length=cell * 0.94, color=self.highlight(), stroke_width=3.6).move_to(p_n)
             cross.add(nb)
-        cbox = Square(side_length=cell * 0.94, color=self.accent_alt(), stroke_width=4.6).move_to(p_c)
-        cross.add(cbox)
+        cross.add(Square(side_length=cell * 0.94, color=self.accent_alt(), stroke_width=4.6).move_to(p_c))
 
-        note1 = self.make_text("Center: +4", color=self.accent_alt())
-        note2 = self.make_text("Neighbors: -1", color=self.highlight())
-        right_notes = VGroup(note1, note2).arrange(DOWN, aligned_edge=LEFT, buff=0.52)
-        right_notes.move_to([3.45, 0.35, 0.0])
-        self.add_fixed_in_frame_mobjects(right_notes)
+        # Mini right-side visual balance glyph matching Center: +4 / Neighbors: -1
+        mini_s = 0.36
+        mini_plus = VGroup()
+        for di, dj in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            msq = Square(side_length=mini_s * 0.90, color=self.highlight(), stroke_width=2.2)
+            msq.set_fill(self.highlight(), opacity=0.22)
+            msq.move_to([dj * mini_s, -di * mini_s, 0.0])
+            mini_plus.add(msq)
+        mc = Square(side_length=mini_s * 0.90, color=self.accent_alt(), stroke_width=2.6)
+        mc.set_fill(self.accent_alt(), opacity=0.35)
+        mini_plus.add(mc)
 
-        self.play_for_beat(1, FadeIn(cross), FadeIn(note1), FadeIn(note2), frac=0.68)
-        self.play_for_beat(1, Indicate(note1, color=self.accent_alt()), Indicate(note2, color=self.highlight()), frac=1.00)
+        note1 = Tex(r"Center: $+4$", font_size=self.font_size, color=self.accent_alt())
+        note2 = Tex(r"Neighbors: $-1$", font_size=self.font_size, color=self.highlight())
+        right_panel = VGroup(mini_plus, note1, note2).arrange(DOWN, buff=0.42)
+        right_panel.move_to([3.35, 0.38, 0.0])
+        right_panel.set_opacity(0.0)
+        self.add_fixed_in_frame_mobjects(right_panel)
 
-        # Beat 2: Pitch into exact 1:1:1 3D cube and write full 2D balance equation cleanly across bottom!
+        self.play_for_beat(1, FadeIn(cross), mini_plus.animate.set_opacity(1.0), note1.animate.set_opacity(1.0), frac=0.30)
+        self.play_for_beat(1, Indicate(note1, color=self.accent_alt(), scale_factor=1.08), frac=0.45)
+        self.play_for_beat(1, note2.animate.set_opacity(1.0), frac=0.60)
+        self.play_for_beat(1, Indicate(note2, color=self.highlight(), scale_factor=1.08), frac=0.78)
+        self.play_for_beat(1, frac=1.00)
+
+        # Beat 2: Clear flat 2D plate FIRST -> pitch to exact 1:1:1 3D cube (back-to-front sorted!) + Write eq cleanly!
         eq = MathTex(
             r"u_{i,j}", r"=", r"\frac{1}{4}\bigl(",
             r"u_{i+1,j} + u_{i-1,j} + u_{i,j+1} + u_{i,j-1}",
@@ -695,90 +952,118 @@ class FivePointGridScene(SciVid3DScene):
         eq[5].set_color(self.accent_alt())
         eq.to_edge(DOWN, buff=0.38)
 
-        xs_p, ys_p, _, raw_states, g_peak = _relax_2d_poisson_states(n=15, n_iters=140)
+        xs_p, ys_p, _, raw_states, g_peak = _relax_2d_poisson_states(n=13, n_iters=220)
         z_bot = -side / 2.0
         cube = Cube(side_length=side)
         cube.set_fill(opacity=0.0)
-        cube.set_stroke(color=self.ink(), width=1.8, opacity=0.72)
+        cube.set_stroke(color=self.ink(), width=1.6, opacity=0.68)
         cube.move_to(c_3d)
         cube.rotate(36 * DEGREES, axis=OUT, about_point=c_3d)
 
+        base_glow = Circle(radius=0.55, stroke_width=0.0)
+        base_glow.set_fill(self.accent_alt(), opacity=0.32)
+        base_glow.move_to([c_3d[0], c_3d[1], z_bot + 0.04])
+
         def build_plate_surface(state_2d, yaw_deg=36.0):
+            # Strict (i=row->y, j=col->x) alignment with back-to-front u=[1->0], v=[0->1] painter order for yaw in (0,90)!
             def func(u_par, v_par):
-                ix = u_par * (len(xs_p) - 1)
-                iy = v_par * (len(ys_p) - 1)
-                i0 = min(len(xs_p) - 2, int(ix))
-                j0 = min(len(ys_p) - 2, int(iy))
-                fx = ix - i0
-                fy = iy - j0
+                jx = u_par * (len(ys_p) - 1)
+                iy = v_par * (len(xs_p) - 1)
+                j0 = min(len(ys_p) - 2, int(jx))
+                i0 = min(len(xs_p) - 2, int(iy))
+                fj = jx - j0
+                fi = iy - i0
                 val = (
-                    (1 - fx) * (1 - fy) * state_2d[i0, j0]
-                    + fx * (1 - fy) * state_2d[i0 + 1, j0]
-                    + (1 - fx) * fy * state_2d[i0, j0 + 1]
-                    + fx * fy * state_2d[i0 + 1, j0 + 1]
+                    (1 - fi) * (1 - fj) * state_2d[i0, j0]
+                    + fi * (1 - fj) * state_2d[i0 + 1, j0]
+                    + (1 - fi) * fj * state_2d[i0, j0 + 1]
+                    + fi * fj * state_2d[i0 + 1, j0 + 1]
                 )
                 norm = max(0.0, min(1.0, val / g_peak))
                 px = c_3d[0] + (u_par - 0.5) * side
-                py = c_3d[1] + (v_par - 0.5) * side
-                pz = z_bot + 0.12 + norm * (side * 0.84)
+                py = c_3d[1] + (0.5 - v_par) * side
+                pz = z_bot + 0.10 + norm * (side * 0.85)
                 return np.array([px, py, pz])
 
             surf = Surface(
-                func, u_range=[0.0, 1.0], v_range=[0.0, 1.0],
-                resolution=(12, 12), fill_opacity=0.90, stroke_width=0.5,
-                stroke_color=self.ink())
-            for mob in surf:
-                pz = mob.get_center()[2]
-                norm = (pz - (z_bot + 0.12)) / max(1e-6, side * 0.84)
-                mob.set_fill(ManimColor(_heat_hex(norm)), opacity=0.90)
+                func, u_range=[1.0, 0.0], v_range=[0.0, 1.0],
+                resolution=(14, 14), fill_opacity=0.92, stroke_width=0.45,
+                stroke_color=ManimColor("#0D131D"), stroke_opacity=0.42)
+            surf.set_shade_in_3d(False)
+            state_scale = max(0.0, min(1.0, float(np.max(state_2d)) / g_peak))
+            z_vals = [m.get_center()[2] for m in surf]
+            z_lo, z_hi = min(z_vals), max(z_vals)
+            for mob, pz in zip(surf, z_vals):
+                rel = (pz - z_lo) / max(1e-6, z_hi - z_lo) if z_hi > z_lo + 1e-4 else 0.0
+                mob.set_fill(ManimColor(_heat_hex(rel * state_scale)), opacity=0.92)
             surf.rotate(yaw_deg * DEGREES, axis=OUT, about_point=c_3d)
             return surf
 
         surf = build_plate_surface(raw_states[0], yaw_deg=36.0)
+        b2_s, _ = self.beat_window(2)
+        self.play_to(b2_s + 0.35, FadeOut(grid_sq), FadeOut(cross), FadeOut(i_lab), FadeOut(j_lab))
         self.move_camera(
-            phi=58 * DEGREES, theta=-90 * DEGREES, run_time=1.05,
-            added_anims=[FadeOut(grid_sq), FadeOut(cross), FadeOut(i_lab), FadeOut(j_lab), FadeIn(cube), FadeIn(surf)])
-        self._used_s += 1.05
+            phi=58 * DEGREES, theta=-90 * DEGREES, run_time=0.68,
+            added_anims=[FadeIn(cube), FadeIn(base_glow), FadeIn(surf)])
+        self._used_s += 0.68
         self.add_fixed_in_frame_mobjects(eq)
-        self.play_for_beat(2, Write(eq), frac=0.74)
-        self.play_for_beat(
-            2, Indicate(eq[0], color=self.accent(), scale_factor=1.08),
-            Indicate(eq[3], color=self.highlight(), scale_factor=1.06),
-            Indicate(eq[5], color=self.accent_alt(), scale_factor=1.08), frac=1.00)
+        self.play_for_beat(2, Write(eq), frac=0.52)
+        self.play_for_beat(2, Indicate(eq[0], color=self.accent(), scale_factor=1.08), frac=0.68)
+        self.play_for_beat(2, Indicate(eq[3], color=self.highlight(), scale_factor=1.03), frac=0.84)
+        self.play_for_beat(2, Indicate(eq[5], color=self.accent_alt(), scale_factor=1.08), frac=1.00)
 
-        # Beat 3: Real-time 3D Poisson thermal mountain rises smoothly while rotating gently -> 1D slice bridge to Scene 5!
+        # Beat 3: Jewel-vivid symmetric 3D Poisson mountain rises smoothly -> live cyan centerline slice bridge (ZERO black dip)!
         surf_mid = build_plate_surface(raw_states[2], yaw_deg=48.0)
         self.play_for_beat(
             3, Transform(surf, surf_mid),
-            Rotate(cube, angle=12 * DEGREES, axis=OUT, about_point=c_3d), frac=0.36)
+            Rotate(cube, angle=12 * DEGREES, axis=OUT, about_point=c_3d), frac=0.34)
         surf_hi = build_plate_surface(raw_states[-1], yaw_deg=62.0)
         self.play_for_beat(
             3, Transform(surf, surf_hi),
-            Rotate(cube, angle=14 * DEGREES, axis=OUT, about_point=c_3d), frac=0.72)
+            Rotate(cube, angle=14 * DEGREES, axis=OUT, about_point=c_3d), frac=0.68)
 
-        # Pitch cleanly back to flat 2D clearing right_notes FIRST, then drawing framed 1D pulse (zero axis-text overlap)!
+        # Trace bright cyan 1D centerline slice cleanly above the peak BEFORE pitching to 2D!
+        mid_row = raw_states[-1][len(xs_p) // 2, :]
+        slice_3d = ParametricFunction(
+            lambda t: np.array([
+                c_3d[0] + (t - 0.5) * side,
+                c_3d[1],
+                z_bot + 0.24 + max(0.0, min(1.0, float(np.interp(t, ys_p, mid_row)) / g_peak)) * (side * 0.85),
+            ]),
+            t_range=[0.0, 1.0, 0.02], color=self.accent(), stroke_width=5.0)
+        slice_3d.set_fill(opacity=0.0)
+        slice_3d.rotate(62 * DEGREES, axis=OUT, about_point=c_3d)
+        self.play_for_beat(3, Create(slice_3d), frac=0.84)
+
         x_ftcs, h_ok = _ftcs_unclipped_states(0.40, n_nodes=19, n_steps=12)
         ax_b5 = Axes(
             x_range=[0.0, 1.0, 0.5], y_range=[-1.15, 1.25, 1.0],
             x_length=5.2, y_length=3.0,
-            axis_config={"color": self.ink(), "stroke_width": 2.0, "include_numbers": False, "include_tip": False})
+            axis_config={"color": self.ink(), "stroke_width": 0.0, "include_numbers": False,
+                         "include_tip": False, "include_ticks": False})
         ax_b5.move_to([0.0, -0.05, 0.0])
         fr_b5 = _frame_axes(self, ax_b5, (0.0, 1.0), (-1.15, 1.25), stroke_width=2.0)
+        z_line_b5 = Line(ax_b5.c2p(0.0, 0.0), ax_b5.c2p(1.0, 0.0), color=self.ink(), stroke_width=1.2, stroke_opacity=0.45)
         pulse_b5 = ax_b5.plot_line_graph(
             x_values=x_ftcs, y_values=h_ok[0],
             add_vertex_dots=False, line_color=self.accent(), stroke_width=4.2)
-        rem_bridge = max(0.80, (self.cue_seconds() - 0.35) - self._used_s)
-        t_clear = 0.55 * rem_bridge
+
+        t_end = self.cue_seconds() - 0.25
+        rem = max(0.95, t_end - self._used_s)
+        t_pitch = 0.48 * rem
         self.move_camera(
-            phi=0 * DEGREES, theta=-90 * DEGREES, run_time=t_clear,
-            added_anims=[FadeOut(headline), FadeOut(eq), FadeOut(right_notes), FadeOut(cube), FadeOut(surf)])
-        self._used_s += t_clear
-        self.play_to(self.cue_seconds() - 0.35, Create(ax_b5), Create(fr_b5), Create(pulse_b5))
+            phi=0 * DEGREES, theta=-90 * DEGREES, run_time=t_pitch,
+            added_anims=[FadeOut(headline), FadeOut(eq), FadeOut(right_panel),
+                         FadeOut(cube), FadeOut(base_glow), FadeOut(surf)])
+        self._used_s += t_pitch
+        # Straighten slice inside target bounds FIRST, then fade frame around settled curve (zero left-edge poke)!
+        self.play_to(max(self._used_s + 0.28, t_end - 0.30), Transform(slice_3d, pulse_b5))
+        self.play_to(t_end, FadeIn(fr_b5), FadeIn(z_line_b5))
         self.pad_to_cue()
 
 
 # ---------------------------------------------------------------------------
-# Scene 5: Twin Exact 1:1:1 3D Space-Time FTCS Waterfalls (Fair, Unclipped)
+# Scene 5: Twin Exact 1:1:1 3D Space-Time FTCS Waterfalls (Front-Facing!)
 # ---------------------------------------------------------------------------
 
 class ExplicitStabilityScene(SciVid3DScene):
@@ -787,160 +1072,222 @@ class ExplicitStabilityScene(SciVid3DScene):
 
     def construct(self):
         from manim import (
-            Axes, Create, Cube, DEGREES, DOWN, FadeIn, FadeOut, Indicate,
-            ManimColor, MathTex, OUT, Rotate, Surface, Transform, UP, VGroup,
-            Write)
+            Axes, Create, Cube, DEGREES, DOWN, FadeIn, FadeOut, FadeTransform,
+            Indicate, Line, ManimColor, MathTex, OUT, ParametricFunction,
+            Rotate, Surface, Transform, UP, VGroup, Write)
 
         self.set_camera_orientation(phi=0 * DEGREES, theta=-90 * DEGREES)
 
         x_vals, hist_ok = _ftcs_unclipped_states(0.40, n_nodes=19, n_steps=12)
         _, hist_bad = _ftcs_unclipped_states(0.60, n_nodes=19, n_steps=12)
 
-        # Incoming pixel-locked anchor matching Scene 4 end frame (with crisp 4-sided frame)!
+        # Incoming pixel-locked anchor matching Scene 4 end frame!
         ax_mid = Axes(
             x_range=[0.0, 1.0, 0.5], y_range=[-1.15, 1.25, 1.0],
             x_length=5.2, y_length=3.0,
-            axis_config={"color": self.ink(), "stroke_width": 2.0, "include_numbers": False, "include_tip": False})
+            axis_config={"color": self.ink(), "stroke_width": 0.0, "include_numbers": False,
+                         "include_tip": False, "include_ticks": False})
         ax_mid.move_to([0.0, -0.05, 0.0])
         fr_mid = _frame_axes(self, ax_mid, (0.0, 1.0), (-1.15, 1.25), stroke_width=2.0)
+        z_mid = Line(ax_mid.c2p(0.0, 0.0), ax_mid.c2p(1.0, 0.0), color=self.ink(), stroke_width=1.2, stroke_opacity=0.45)
         pulse_mid = ax_mid.plot_line_graph(
             x_values=x_vals, y_values=hist_ok[0],
             add_vertex_dots=False, line_color=self.accent(), stroke_width=4.2)
-        self.add(ax_mid, fr_mid, pulse_mid)
+        self.add(fr_mid, z_mid, pulse_mid)
 
-        headline = self.make_text("Explicit time steps fail above one half")
-        headline.to_edge(UP, buff=0.45)
+        headline = self.make_text("Big explicit time steps blow up")
+        headline.to_edge(UP, buff=0.42)
         headline.set_opacity(0.0)
         self.add_fixed_in_frame_mobjects(headline)
 
-        # Beat 0: Centered framed 1D pulse splits smoothly into left (cyan) and right (coral) framed plots!
+        # Beat 0: Fast crisp split into twin framed 1D pulses + governing PDE u_t = alpha u_xx!
         cL = np.array([-3.35, -0.05, 0.0])
         cR = np.array([+3.35, -0.05, 0.0])
         side = 2.80
         ax_L = Axes(
             x_range=[0.0, 1.0, 0.5], y_range=[-1.15, 1.25, 1.0],
             x_length=side, y_length=side * 0.85,
-            axis_config={"color": self.ink(), "stroke_width": 1.8, "include_numbers": False, "include_tip": False})
+            axis_config={"color": self.ink(), "stroke_width": 0.0, "include_numbers": False,
+                         "include_tip": False, "include_ticks": False})
         ax_R = ax_L.copy()
         ax_L.move_to(cL)
         ax_R.move_to(cR)
         fr_L = _frame_axes(self, ax_L, (0.0, 1.0), (-1.15, 1.25), stroke_width=1.8)
         fr_R = _frame_axes(self, ax_R, (0.0, 1.0), (-1.15, 1.25), stroke_width=1.8)
+        z_L = Line(ax_L.c2p(0.0, 0.0), ax_L.c2p(1.0, 0.0), color=self.ink(), stroke_width=1.1, stroke_opacity=0.40)
+        z_R = Line(ax_R.c2p(0.0, 0.0), ax_R.c2p(1.0, 0.0), color=self.ink(), stroke_width=1.1, stroke_opacity=0.40)
         p_L = ax_L.plot_line_graph(x_values=x_vals, y_values=hist_ok[0], add_vertex_dots=False, line_color=self.accent(), stroke_width=4.0)
         p_R = ax_R.plot_line_graph(x_values=x_vals, y_values=hist_bad[0], add_vertex_dots=False, line_color=self.accent_alt(), stroke_width=4.0)
-        self.play_for_beat(
-            0, headline.animate.set_opacity(1.0),
-            Transform(ax_mid, ax_L), Transform(fr_mid, fr_L), Transform(pulse_mid, p_L),
-            FadeIn(ax_R), FadeIn(fr_R), FadeIn(p_R), frac=1.00)
 
-        # Beat 1: Ratio r = alpha Delta t / Delta x^2 <= 1/2 with synced symbol pulses + pitch into twin 1:1:1 3D cubes!
+        pde_t = MathTex(r"u_t", r"=", r"\alpha\,u_{xx}", font_size=self.font_size, color=self.ink())
+        pde_t[0].set_color(self.highlight())
+        pde_t[2].set_color(self.accent())
+        pde_t.to_edge(DOWN, buff=0.46)
+
+        b0_s, _ = self.beat_window(0)
+        self.play_to(
+            b0_s + 1.10, headline.animate.set_opacity(1.0),
+            Transform(fr_mid, fr_L), Transform(z_mid, z_L), Transform(pulse_mid, p_L),
+            FadeIn(fr_R), FadeIn(z_R), FadeIn(p_R))
+        self.add_fixed_in_frame_mobjects(pde_t)
+        self.play_for_beat(0, Write(pde_t), frac=0.72)
+        self.play_for_beat(0, Indicate(pde_t[0], color=self.highlight()), Indicate(pde_t[2], color=self.accent()), frac=1.00)
+
+        # Beat 1: Pitch to twin 1:1:1 3D cubes WITH live t=0 initial curves + x/t labels + unified h equation!
         eq = MathTex(
-            r"r", r"=", r"\frac{\alpha\,\Delta t}{\Delta x^{2}}", r"\le \frac{1}{2}",
+            r"r", r"=", r"\frac{\alpha\,\Delta t}{h^{2}}", r"\le \frac{1}{2}",
             font_size=self.font_size, color=self.ink())
         eq[0].set_color(self.highlight())
         eq[2].set_color(self.accent())
         eq[3].set_color(self.highlight())
         eq.to_edge(DOWN, buff=0.38)
-        lab_L = self.make_math(r"r = 0.40", color=self.accent()).move_to([-3.35, 2.50, 0.0])
-        lab_R = self.make_math(r"r = 0.60", color=self.accent_alt()).move_to([+3.35, 2.50, 0.0])
-        self.add_fixed_in_frame_mobjects(eq)
+        lab_L = self.make_math(r"r = 0.40", color=self.accent()).move_to([-3.35, 2.52, 0.0])
+        lab_R = self.make_math(r"r = 0.60", color=self.accent_alt()).move_to([+3.35, 2.52, 0.0])
+        x_ax_lab = self.make_math("x", color=self.ink()).move_to([-2.12, -2.06, 0.0])
+        t_ax_lab = self.make_math("t", color=self.highlight()).move_to([-5.72, -1.12, 0.0])
+        for m in (lab_L, lab_R, x_ax_lab, t_ax_lab):
+            m.set_opacity(0.0)
+        self.add_fixed_in_frame_mobjects(lab_L, lab_R, x_ax_lab, t_ax_lab)
 
-        cube_L = Cube(side_length=side).set_fill(opacity=0.0).set_stroke(color=self.ink(), width=1.8, opacity=0.72)
-        cube_R = Cube(side_length=side).set_fill(opacity=0.0).set_stroke(color=self.ink(), width=1.8, opacity=0.72)
-        cube_L.move_to(cL).rotate(30 * DEGREES, axis=OUT, about_point=cL)
-        cube_R.move_to(cR).rotate(30 * DEGREES, axis=OUT, about_point=cR)
+        yaw0 = 28.0
+        cube_L = Cube(side_length=side).set_fill(opacity=0.0).set_stroke(color=self.ink(), width=1.6, opacity=0.68)
+        cube_R = Cube(side_length=side).set_fill(opacity=0.0).set_stroke(color=self.ink(), width=1.6, opacity=0.68)
+        cube_L.move_to(cL).rotate(yaw0 * DEGREES, axis=OUT, about_point=cL)
+        cube_R.move_to(cR).rotate(yaw0 * DEGREES, axis=OUT, about_point=cR)
 
-        def build_waterfall(center, hist, max_step, stable=True, yaw_deg=30.0, res_t=12):
-            # u_par in [0, 1] -> spatial x (exact 18 intervals = zero Nyquist aliasing); v_par -> time t
+        def build_t0_curve(center, hist0, color, yaw_deg=yaw0):
             z0 = center[2] - 0.12 * side
-            n_t = max(1, int(max_step))
+            c = ParametricFunction(
+                lambda u_par: np.array([
+                    center[0] + (u_par - 0.5) * side,
+                    center[1] + 0.5 * side,  # t = 0 starts at back (+Y), evolves forward toward viewer (-Y)!
+                    z0 + float(np.interp(u_par, x_vals, hist0)) * (0.38 * side),
+                ]),
+                t_range=[0.0, 1.0, 0.02], color=color, stroke_width=4.2)
+            c.rotate(yaw_deg * DEGREES, axis=OUT, about_point=center)
+            return c
+
+        init_L = build_t0_curve(cL, hist_ok[0], self.accent(), yaw_deg=yaw0)
+        init_R = build_t0_curve(cR, hist_bad[0], self.accent_alt(), yaw_deg=yaw0)
+
+        def build_waterfall(center, hist, stable=True, yaw_deg=yaw0):
+            # Parameterize u_par = time t [0->1] and v_par = space x [1->0]:
+            # BOTH marches visibly forward in time AND enforces strict back-to-front painter order!
+            z0 = center[2] - 0.12 * side
+            n_t = len(hist) - 1
 
             def func(u_par, v_par):
-                ix = u_par * (len(x_vals) - 1)
-                i0 = min(len(x_vals) - 2, int(ix))
-                fx = ix - i0
-                it = v_par * n_t
+                it = u_par * n_t
                 t0 = min(n_t - 1, int(it))
                 ft = it - t0
+                ix = v_par * (len(x_vals) - 1)
+                i0 = min(len(x_vals) - 2, int(ix))
+                fx = ix - i0
                 u_t0 = (1 - fx) * hist[t0][i0] + fx * hist[t0][i0 + 1]
                 u_t1 = (1 - fx) * hist[t0 + 1][i0] + fx * hist[t0 + 1][i0 + 1]
                 val = (1 - ft) * u_t0 + ft * u_t1
-                px = center[0] + (u_par - 0.5) * side
-                py = center[1] + (v_par - 0.5) * side
-                pz = z0 + val * (0.36 * side)
+                px = center[0] + (v_par - 0.5) * side
+                py = center[1] + (0.5 - u_par) * side  # t=0 back (+Y) -> t=12 front (-Y)!
+                pz = z0 + val * (0.38 * side)
                 return np.array([px, py, pz])
 
             surf = Surface(
-                func, u_range=[0.0, 1.0], v_range=[0.0, 1.0],
-                resolution=(len(x_vals) - 1, int(res_t)), fill_opacity=0.88, stroke_width=0.45,
-                stroke_color=self.ink())
+                func, u_range=[0.0, 1.0], v_range=[1.0, 0.0],
+                resolution=(n_t, len(x_vals) - 1), fill_opacity=0.92, stroke_width=0.38,
+                stroke_color=ManimColor("#0F1622"), stroke_opacity=0.40)
+            surf.set_shade_in_3d(False)
             for mob in surf:
                 pz = mob.get_center()[2]
-                rel = (pz - (center[2] - 0.5 * side)) / side
                 if stable:
-                    norm = max(0.10, min(0.70, rel))
-                    mob.set_fill(ManimColor(_heat_hex(norm * 0.72)), opacity=0.88)
+                    norm = max(0.0, min(1.0, (pz - z0) / (0.36 * side)))
+                    mob.set_fill(ManimColor(_cool_hex(norm)), opacity=0.92)
                 else:
-                    norm = max(0.0, min(1.0, 0.50 + 1.2 * (pz - z0) / side))
-                    mob.set_fill(ManimColor(_heat_hex(norm)), opacity=0.90)
-            surf.rotate(yaw_deg * DEGREES, axis=OUT, about_point=center)
-            return surf
+                    norm = max(0.0, min(1.0, 0.50 + 0.95 * (pz - z0) / (0.45 * side)))
+                    mob.set_fill(ManimColor(_diverge_hex(norm)), opacity=0.94)
+            front_ridge = ParametricFunction(
+                lambda u_par: np.array([
+                    center[0] + (u_par - 0.5) * side,
+                    center[1] - 0.5 * side,
+                    z0 + float(np.interp(u_par, x_vals, hist[-1])) * (0.38 * side),
+                ]),
+                t_range=[0.0, 1.0, 0.015],
+                color=self.accent() if stable else self.accent_alt(), stroke_width=4.0)
+            front_ridge.set_fill(opacity=0.0)
+            grp = VGroup(surf, front_ridge)
+            grp.rotate(yaw_deg * DEGREES, axis=OUT, about_point=center)
+            return grp
 
         self.move_camera(
-            phi=62 * DEGREES, theta=-90 * DEGREES, run_time=0.95,
-            added_anims=[FadeOut(ax_mid), FadeOut(fr_mid), FadeOut(pulse_mid),
-                         FadeOut(ax_R), FadeOut(fr_R), FadeOut(p_R),
-                         FadeIn(cube_L), FadeIn(cube_R), Write(eq)])
-        self._used_s += 0.95
+            phi=62 * DEGREES, theta=-90 * DEGREES, run_time=0.90,
+            added_anims=[FadeOut(fr_mid), FadeOut(z_mid), FadeOut(pulse_mid),
+                         FadeOut(fr_R), FadeOut(z_R), FadeOut(p_R),
+                         FadeIn(cube_L), FadeIn(cube_R), FadeIn(init_L), FadeIn(init_R),
+                         x_ax_lab.animate.set_opacity(1.0), t_ax_lab.animate.set_opacity(1.0)])
+        self._used_s += 0.90
+        # Clean sequential swap on fixed_in_frame_mobjects (NEVER FadeTransform in ThreeDScene -> zero ghost overlap!)
+        self.play_for_beat(1, pde_t.animate.set_opacity(0.0), frac=0.22)
+        self.remove(pde_t)
+        eq.set_opacity(0.0)
+        self.add_fixed_in_frame_mobjects(eq)
+        self.play_for_beat(
+            1, eq.animate.set_opacity(1.0),
+            lab_L.animate.set_opacity(1.0), lab_R.animate.set_opacity(1.0), frac=0.52)
         self.play_for_beat(
             1, Rotate(cube_L, angle=8 * DEGREES, axis=OUT, about_point=cL),
+            Rotate(init_L, angle=8 * DEGREES, axis=OUT, about_point=cL),
             Rotate(cube_R, angle=8 * DEGREES, axis=OUT, about_point=cR),
+            Rotate(init_R, angle=8 * DEGREES, axis=OUT, about_point=cR),
             Indicate(eq[0], color=self.highlight(), scale_factor=1.12),
             Indicate(eq[2], color=self.accent(), scale_factor=1.08),
             Indicate(eq[3], color=self.highlight(), scale_factor=1.10), frac=1.00)
 
-        # Beat 2: Left 3D space-time waterfall (r = 0.40) smooths gently across time!
-        lab_L.set_opacity(0.0)
-        self.add_fixed_in_frame_mobjects(lab_L)
-        surf_L = build_waterfall(cL, hist_ok, max_step=12, stable=True, yaw_deg=38.0, res_t=12)
-        self.play_for_beat(2, lab_L.animate.set_opacity(1.0), Create(surf_L), frac=0.72)
+        # Beat 2: Left serene 3D space-time waterfall (r = 0.40) sweeps cleanly forward in time!
+        yaw1 = yaw0 + 8.0
+        surf_L = build_waterfall(cL, hist_ok, stable=True, yaw_deg=yaw1)
+        self.play_for_beat(2, Create(surf_L), FadeOut(init_L), frac=0.68)
         self.play_for_beat(
-            2, Rotate(cube_L, angle=14 * DEGREES, axis=OUT, about_point=cL),
-            Rotate(surf_L, angle=14 * DEGREES, axis=OUT, about_point=cL), frac=1.00)
+            2, Rotate(cube_L, angle=12 * DEGREES, axis=OUT, about_point=cL),
+            Rotate(surf_L, angle=12 * DEGREES, axis=OUT, about_point=cL),
+            Indicate(lab_L, color=self.accent()), frac=1.00)
 
-        # Beat 3: Right 3D space-time waterfall (r = 0.60) flips sign EVERY step into tall zigzag ridges (matched mesh resolution for clean morph)!
-        lab_R.set_opacity(0.0)
-        self.add_fixed_in_frame_mobjects(lab_R)
-        surf_R_early = build_waterfall(cR, hist_bad, max_step=6, stable=False, yaw_deg=38.0, res_t=12)
-        surf_R_full = build_waterfall(cR, hist_bad, max_step=12, stable=False, yaw_deg=52.0, res_t=12)
-        self.play_for_beat(3, lab_R.animate.set_opacity(1.0), Create(surf_R_early), frac=0.42)
+        # Beat 3: Right fiery diverging 3D waterfall (r = 0.60) erupts step-by-step toward the viewer!
+        surf_R = build_waterfall(cR, hist_bad, stable=False, yaw_deg=yaw1)
+        self.play_for_beat(3, Create(surf_R), FadeOut(init_R), Indicate(lab_R, color=self.accent_alt()), frac=0.62)
         self.play_for_beat(
-            3, Transform(surf_R_early, surf_R_full),
-            Rotate(cube_R, angle=14 * DEGREES, axis=OUT, about_point=cR),
-            Rotate(cube_L, angle=10 * DEGREES, axis=OUT, about_point=cL),
-            Rotate(surf_L, angle=10 * DEGREES, axis=OUT, about_point=cL), frac=0.78)
+            3, Rotate(cube_R, angle=12 * DEGREES, axis=OUT, about_point=cR),
+            Rotate(surf_R, angle=12 * DEGREES, axis=OUT, about_point=cR),
+            Rotate(cube_L, angle=8 * DEGREES, axis=OUT, about_point=cL),
+            Rotate(surf_L, angle=8 * DEGREES, axis=OUT, about_point=cL), frac=0.84)
 
-        # Outgoing pixel-locked anchor for Scene 6: pitch smoothly to 2D isolating the coral sawtooth at right edge!
+        # Continuous live-ridge bridge (ZERO black dip!): keep front_ridge alive while clearing 3D scene -> morph to s06 sawtooth!
         saw_ax = Axes(
             x_range=[0.0, 1.0, 0.5], y_range=[-1.15, 1.25, 1.0],
-            x_length=2.4, y_length=2.0,
-            axis_config={"stroke_width": 0.0, "include_numbers": False, "include_tip": False, "include_ticks": False})
-        saw_ax.move_to([1.45, -0.25, 0.0])
+            x_length=2.2, y_length=1.8,
+            axis_config={"stroke_width": 0.0, "include_numbers": False,
+                         "include_tip": False, "include_ticks": False})
+        saw_ax.move_to([-0.35, -0.35, 0.0])
         saw_wave = saw_ax.plot_line_graph(
             x_values=x_vals, y_values=hist_bad[-1],
             add_vertex_dots=False, line_color=self.accent_alt(), stroke_width=4.0)
+
+        surf_R_body, front_zig = surf_R[0], surf_R[1]
+        self.remove(surf_R)
+        self.add(surf_R_body, front_zig)
+        t_end = self.cue_seconds() - 0.25
+        rem = max(0.85, t_end - self._used_s)
+        t_pitch = 0.55 * rem
         self.move_camera(
-            phi=0 * DEGREES, theta=-90 * DEGREES,
-            run_time=max(0.55, (self.cue_seconds() - 0.35) - self._used_s),
+            phi=0 * DEGREES, theta=-90 * DEGREES, run_time=t_pitch,
             added_anims=[FadeOut(headline), FadeOut(eq), FadeOut(lab_L), FadeOut(lab_R),
-                         FadeOut(cube_L), FadeOut(cube_R), FadeOut(surf_L), FadeOut(surf_R_early),
-                         FadeIn(saw_wave)])
-        self._used_s = max(self._used_s, self.cue_seconds() - 0.35)
+                         FadeOut(x_ax_lab), FadeOut(t_ax_lab),
+                         FadeOut(cube_L), FadeOut(cube_R), FadeOut(surf_L), FadeOut(surf_R_body)])
+        self._used_s += t_pitch
+        self.play_to(t_end, Transform(front_zig, saw_wave))
         self.pad_to_cue()
 
 
 # ---------------------------------------------------------------------------
-# Scene 6: Fourier Gain G(theta) at Matching r = 0.60 + Live r Sweep
+# Scene 6: Fourier Gain G(theta) with Danger Band, G=0 Line & Crisp r Sweep
 # ---------------------------------------------------------------------------
 
 class FourierStabilityScene(SciVidScene):
@@ -949,123 +1296,182 @@ class FourierStabilityScene(SciVidScene):
 
     def construct(self):
         from manim import (
-            Axes, Circle, Create, DashedLine, DOWN, FadeIn, FadeOut, Indicate,
-            LEFT, ManimColor, MathTex, Polygon, Rectangle, RIGHT, Transform, UP,
-            ValueTracker, VGroup, Write, always_redraw)
+            always_redraw, Axes, Circle, Create, DashedLine, DOWN, FadeIn, FadeOut,
+            Indicate, LEFT, Line, ManimColor, MathTex,
+            Polygon, Rectangle, RIGHT, Transform, UP, ValueTracker, VGroup, Write)
 
-        # Incoming pixel-locked anchor matching Scene 5 end frame!
+        # Incoming pixel-locked anchor matching Scene 5 end frame (strictly inside plot box, zero spine straddle!)
         x_vals, hist_bad = _ftcs_unclipped_states(0.60, n_nodes=19, n_steps=12)
         saw_ax = Axes(
             x_range=[0.0, 1.0, 0.5], y_range=[-1.15, 1.25, 1.0],
-            x_length=2.4, y_length=2.0,
-            axis_config={"stroke_width": 0.0, "include_numbers": False, "include_tip": False, "include_ticks": False})
-        saw_ax.move_to([1.45, -0.25, 0.0])
+            x_length=2.2, y_length=1.8,
+            axis_config={"stroke_width": 0.0, "include_numbers": False,
+                         "include_tip": False, "include_ticks": False})
+        saw_ax.move_to([-0.35, -0.35, 0.0])
         saw_wave = saw_ax.plot_line_graph(
             x_values=x_vals, y_values=hist_bad[-1],
             add_vertex_dots=False, line_color=self.accent_alt(), stroke_width=4.0)
         self.add(saw_wave)
 
-        headline = self.make_text("Implicit steps keep every wave bounded")
-        headline.to_edge(UP, buff=0.45)
+        headline = self.make_text("Implicit steps keep every wave calm")
+        headline.to_edge(UP, buff=0.42)
 
-        # 4-sided framed plot box with shaded |G| <= 1 safe band and explicit r = 0.60!
         axes = Axes(
             x_range=[0.0, math.pi, math.pi / 2.0],
             y_range=[-1.55, 1.25, 0.5],
-            x_length=6.8,
+            x_length=6.6,
             y_length=4.4,
             axis_config={
-                "color": self.ink(), "stroke_width": 1.6,
+                "color": self.ink(), "stroke_width": 0.0,
                 "include_numbers": False, "include_tip": False, "include_ticks": False},
         )
-        axes.move_to([-2.05, -0.22, 0.0])
-        frame = Rectangle(width=6.8, height=4.4, stroke_color=self.ink(), stroke_width=2.2)
-        frame.move_to(axes.get_center())
+        axes.move_to([-2.15, -0.22, 0.0])
+        frame = _frame_axes(self, axes, (0.0, math.pi), (-1.55, 1.25), stroke_width=2.2)
+        frame.set_z_index(12)
+
         safe_band = Polygon(
             axes.c2p(0.0, -1.0), axes.c2p(math.pi, -1.0),
             axes.c2p(math.pi, 1.0), axes.c2p(0.0, 1.0),
             fill_color=self.accent(), fill_opacity=0.09, stroke_width=0.0)
-        bound_hi = DashedLine(axes.c2p(0.0, 1.0), axes.c2p(math.pi, 1.0), color=self.ink(), stroke_width=2.0, dash_length=0.14)
-        bound_lo = DashedLine(axes.c2p(0.0, -1.0), axes.c2p(math.pi, -1.0), color=self.accent_alt(), stroke_width=2.4, dash_length=0.14)
+        danger_band = Polygon(
+            axes.c2p(0.0, -1.55), axes.c2p(math.pi, -1.55),
+            axes.c2p(math.pi, -1.0), axes.c2p(0.0, -1.0),
+            fill_color=self.accent_alt(), fill_opacity=0.10, stroke_width=0.0)
+        zero_line = Line(
+            axes.c2p(0.0, 0.0), axes.c2p(math.pi, 0.0),
+            color=self.ink(), stroke_width=1.2, stroke_opacity=0.26)
+        bound_hi = DashedLine(
+            axes.c2p(0.0, 1.0), axes.c2p(math.pi, 1.0),
+            color=self.ink(), stroke_width=2.0, dash_length=0.14)
+        bound_lo = DashedLine(
+            axes.c2p(0.0, -1.0), axes.c2p(math.pi, -1.0),
+            color=self.accent_alt(), stroke_width=2.4, dash_length=0.14)
 
-        tick_p1 = self.make_math("+1", color=self.ink()).next_to(axes.c2p(0.0, 1.0), LEFT, buff=0.20)
-        tick_m1 = self.make_math("-1", color=self.accent_alt()).next_to(axes.c2p(0.0, -1.0), LEFT, buff=0.20)
-        y_lab = self.make_math(r"G(\theta)", color=self.ink()).next_to(axes.c2p(0.0, 0.0), LEFT, buff=0.20)
+        # Tiny crisp tick marks on left and bottom spines
+        ticks = VGroup(
+            Line(axes.c2p(0.0, 1.0), axes.c2p(0.0, 1.0) + LEFT * 0.10, color=self.ink(), stroke_width=1.8),
+            Line(axes.c2p(0.0, 0.0), axes.c2p(0.0, 0.0) + LEFT * 0.10, color=self.ink(), stroke_width=1.6),
+            Line(axes.c2p(0.0, -1.0), axes.c2p(0.0, -1.0) + LEFT * 0.10, color=self.accent_alt(), stroke_width=1.8),
+            Line(axes.c2p(math.pi / 2.0, -1.55), axes.c2p(math.pi / 2.0, -1.55) + DOWN * 0.10, color=self.ink(), stroke_width=1.6),
+        )
+
+        tick_p1 = self.make_math("+1", color=self.ink()).next_to(axes.c2p(0.0, 1.0), LEFT, buff=0.22)
+        tick_m1 = self.make_math("-1", color=self.accent_alt()).next_to(axes.c2p(0.0, -1.0), LEFT, buff=0.22)
+        y_lab = self.make_math(r"G(\theta)", color=self.ink()).next_to(axes.c2p(0.0, 0.0), LEFT, buff=0.24)
         tick_0 = self.make_math("0", color=self.ink()).next_to(axes.c2p(0.0, -1.55), DOWN, buff=0.18)
         x_lab = self.make_math(r"\theta", color=self.ink()).next_to(axes.c2p(math.pi / 2.0, -1.55), DOWN, buff=0.18)
         tick_pi = self.make_math(r"\pi", color=self.accent_alt()).next_to(axes.c2p(math.pi, -1.55), DOWN, buff=0.18)
-        r_tag = self.make_math(r"r = 0.60", color=self.highlight()).move_to(axes.c2p(0.75, -0.58))
-        r_tag_hi = self.make_math(r"r = 1.25", color=self.highlight()).move_to(axes.c2p(0.75, -0.58))
-        r_tag_back = self.make_math(r"r = 0.60", color=self.highlight()).move_to(axes.c2p(0.75, -0.58))
+
+        r_tag = self.make_math(r"r = 0.60", color=self.highlight()).move_to(axes.c2p(0.58, -0.58))
 
         nyquist_ring = Circle(radius=0.085, color=self.accent_alt(), stroke_width=3.6, z_index=6)
         nyquist_ring.set_fill(ManimColor(self.tokens["bg"]), opacity=1.0)
         nyquist_ring.move_to(axes.c2p(math.pi, 1.0 - 4.0 * 0.60))
 
-        # Beat 0: Draw framed G(theta) plot and morph incoming sawtooth wave into crisp Nyquist marker at theta = pi!
-        self.play_for_beat(
-            0, FadeIn(headline), Create(frame), FadeIn(safe_band),
-            Create(bound_hi), Create(bound_lo),
+        # Beat 0: Fast crisp 1.1s reveal of framed G(theta) plot + sawtooth morph to Nyquist marker!
+        b0_s, _ = self.beat_window(0)
+        self.play_to(
+            b0_s + 1.15, FadeIn(headline), FadeIn(frame), FadeIn(safe_band), FadeIn(danger_band),
+            FadeIn(zero_line), FadeIn(bound_hi), FadeIn(bound_lo), FadeIn(ticks),
             FadeIn(tick_p1), FadeIn(tick_m1), FadeIn(y_lab),
-            FadeIn(tick_0), FadeIn(x_lab), FadeIn(tick_pi), FadeIn(r_tag), frac=0.62)
-        self.play_for_beat(0, Transform(saw_wave, nyquist_ring), frac=1.00)
+            FadeIn(tick_0), FadeIn(x_lab), FadeIn(tick_pi), FadeIn(r_tag))
+        self.play_for_beat(0, Transform(saw_wave, nyquist_ring), frac=0.72)
+        self.play_for_beat(0, Indicate(tick_0, color=self.ink()), Indicate(tick_pi, color=self.accent_alt()), frac=1.00)
 
-        # Beat 1: Explicit curve plunges cleanly below -1 through the Nyquist marker (static until Beat 3 sweep)!
         def _build_explicit(rv):
-            ratio = (1.0 - (-1.55)) / max(1e-6, 4.0 * rv)
+            # Inset clip strictly inside bottom spine (-1.522 vs -1.55) so stroke never pokes below white frame!
+            y_clip = -1.522
+            ratio = (1.0 - y_clip) / max(1e-6, 4.0 * rv)
             th_max = math.pi if ratio >= 1.0 else 2.0 * math.asin(math.sqrt(max(0.0, ratio)))
             return axes.plot(
                 lambda th: 1.0 - 4.0 * rv * (math.sin(th / 2.0) ** 2),
-                x_range=[0.0, th_max], color=self.accent_alt(), stroke_width=4.5)
+                x_range=[0.0, th_max], color=self.accent_alt(), stroke_width=4.5, z_index=4)
 
         def _build_be(rv):
             return axes.plot(
                 lambda th: 1.0 / (1.0 + 4.0 * rv * (math.sin(th / 2.0) ** 2)),
-                x_range=[0.0, math.pi], color=self.accent(), stroke_width=4.5)
+                x_range=[0.0, math.pi], color=self.accent(), stroke_width=4.5, z_index=4)
 
         def _build_cn(rv):
             return axes.plot(
                 lambda th: (1.0 - 2.0 * rv * (math.sin(th / 2.0) ** 2))
                 / (1.0 + 2.0 * rv * (math.sin(th / 2.0) ** 2)),
-                x_range=[0.0, math.pi], color=self.highlight(), stroke_width=4.5)
+                x_range=[0.0, math.pi], color=self.highlight(), stroke_width=4.5, z_index=4)
 
+        # Beat 1: Explicit curve plunges into coral danger zone below -1 through Nyquist marker!
         g_ex = _build_explicit(0.60)
-        lab_be = self.make_text("Backward Euler", color=self.accent())
-        lab_cn = self.make_text("Crank-Nicolson", color=self.highlight())
-        lab_ex = self.make_text("Explicit", color=self.accent_alt())
+        lab_be = _legend_entry(self, "Backward Euler", self.accent())
+        lab_cn = _legend_entry(self, "Crank-Nicolson", self.highlight())
+        lab_ex = _legend_entry(self, "Explicit", self.accent_alt())
         eq = MathTex(r"|G(\theta)|", r"\le 1", font_size=self.font_size, color=self.ink())
         col = VGroup(lab_be, lab_cn, lab_ex, eq).arrange(DOWN, aligned_edge=LEFT, buff=0.46)
-        col.move_to([4.15, -0.15, 0.0])
+        col.move_to([4.05, -0.15, 0.0])
 
-        self.play_for_beat(1, Create(g_ex), FadeIn(lab_ex), frac=0.72)
+        b1_s, _ = self.beat_window(1)
+        self.play_to(b1_s + 0.95, FadeIn(lab_ex))
+        self.play_for_beat(1, Create(g_ex), frac=0.72)
         self.play_for_beat(1, Indicate(saw_wave, color=self.highlight()), frac=1.00)
 
-        # Beat 2: Implicit fix -> Backward Euler stays cleanly inside [0, 1]!
+        # Beat 2: Backward Euler introduced in sync with narration!
         g_be = _build_be(0.60)
-        self.play_for_beat(2, Create(g_be), FadeIn(lab_be), frac=0.76)
-        self.play_for_beat(2, Indicate(lab_be, color=self.accent()), frac=1.00)
+        b2_s, _ = self.beat_window(2)
+        self.play_to(b2_s + 0.90, FadeIn(lab_be))
+        self.play_for_beat(2, Create(g_be), frac=0.70)
+        self.play_for_beat(2, Indicate(lab_be, color=self.accent(), scale_factor=1.06), frac=1.00)
 
-        # Beat 3: Crank-Nicolson + |G(theta)| <= 1 + smooth r = 0.60 -> 1.25 -> 0.60 sweep -> shrink into Tile 4 for Scene 7!
+        # Beat 3: Sync r = 1.25 right on "one point two five" (frac=0.22), then reveal Crank-Nicolson right as named!
+        b3_s, _ = self.beat_window(3)
+        self.play_to(b3_s, FadeOut(saw_wave))
+
+        r_tr = ValueTracker(0.60)
+        self.remove(g_ex, g_be, r_tag)
+        g_ex_live = always_redraw(lambda: _build_explicit(r_tr.get_value()))
+        g_be_live = always_redraw(lambda: _build_be(r_tr.get_value()))
+        r_tag_cache = {
+            k: self.make_math(f"r = {k / 20.0:.2f}", color=self.highlight()).move_to(axes.c2p(0.58, -0.58))
+            for k in range(12, 26)
+        }
+        r_tag_live = always_redraw(
+            lambda: r_tag_cache[max(12, min(25, int(round(r_tr.get_value() * 20.0))))].copy())
+        self.add(g_ex_live, g_be_live, r_tag_live)
+
+        # Sweep 0.60 -> 1.25 directly across "Even when r jumps past one to one point two five"
+        self.play_for_beat(3, r_tr.animate.set_value(1.25), frac=0.22)
+        # Reveal Crank-Nicolson at r = 1.25 right as "Backward Euler and the averaged implicit step Crank-Nicolson" is spoken
+        g_cn_125 = _build_cn(1.25)
+        self.play_for_beat(
+            3, Indicate(lab_be, color=self.accent(), scale_factor=1.06),
+            Create(g_cn_125), FadeIn(lab_cn), frac=0.46)
+        self.play_for_beat(
+            3, Indicate(lab_cn, color=self.highlight(), scale_factor=1.06),
+            Write(eq), frac=0.72)
+        # Activate live Crank-Nicolson curve and glide cleanly back to r = 0.60 for Tile 4 bridge
+        self.remove(g_cn_125)
+        g_cn_live = always_redraw(lambda: _build_cn(r_tr.get_value()))
+        self.add(g_cn_live)
+        self.play_for_beat(
+            3, r_tr.animate.set_value(0.60),
+            Indicate(eq[0], color=self.accent()), Indicate(eq[1], color=self.highlight()), frac=0.92)
+
+        # Snap back to crisp static copies right before unobstructed 2-phase bridge to Tile 4!
+        self.remove(g_ex_live, g_be_live, g_cn_live, r_tag_live)
+        g_ex = _build_explicit(0.60)
+        g_be = _build_be(0.60)
         g_cn = _build_cn(0.60)
-        self.play_for_beat(3, Create(g_cn), FadeIn(lab_cn), Write(eq), frac=0.38)
-        g_ex_hi, g_be_hi, g_cn_hi = _build_explicit(1.25), _build_be(1.25), _build_cn(1.25)
-        g_ex_bk, g_be_bk, g_cn_bk = _build_explicit(0.60), _build_be(0.60), _build_cn(0.60)
-        self.play_for_beat(
-            3, Transform(g_ex, g_ex_hi), Transform(g_be, g_be_hi), Transform(g_cn, g_cn_hi),
-            Transform(r_tag, r_tag_hi), FadeOut(saw_wave), frac=0.66)
-        self.play_for_beat(
-            3, Transform(g_ex, g_ex_bk), Transform(g_be, g_be_bk), Transform(g_cn, g_cn_bk),
-            Transform(r_tag, r_tag_back),
-            Indicate(eq[0], color=self.accent()), Indicate(eq[1], color=self.highlight()), frac=0.84)
+        r_tag_back = self.make_math(r"r = 0.60", color=self.highlight()).move_to(axes.c2p(0.58, -0.58))
+        self.add(g_ex, g_be, g_cn, r_tag_back)
 
-        # Outgoing pixel-locked anchor matching Scene 7 Tile 4 at [+4.50, +1.55, 0] with exact 1-to-1 child pairing!
-        tile4 = _make_mini_stability_tile(self, center=(4.50, 1.55, 0.0), r_val=0.60)
+        # Clean 2-phase outgoing bridge: (a) clear ALL legend/text FIRST, (b) unobstructed 1-to-1 glide to Tile 4!
+        tile4 = _make_mini_stability_tile(self, center=(4.50, 1.75, 0.0), r_val=0.60)
+        t_end = self.cue_seconds() - 0.25
         self.play_to(
-            self.cue_seconds() - 0.35,
-            FadeOut(headline), FadeOut(col), FadeOut(r_tag),
-            FadeOut(tick_p1), FadeOut(tick_m1), FadeOut(y_lab),
+            max(self._used_s + 0.30, t_end - 0.62),
+            FadeOut(headline), FadeOut(col), FadeOut(r_tag_back),
+            FadeOut(ticks), FadeOut(tick_p1), FadeOut(tick_m1), FadeOut(y_lab),
             FadeOut(tick_0), FadeOut(x_lab), FadeOut(tick_pi),
-            FadeOut(safe_band), FadeOut(bound_hi),
+            FadeOut(safe_band), FadeOut(danger_band), FadeOut(zero_line), FadeOut(bound_hi))
+        self.play_to(
+            t_end,
             Transform(frame, tile4[0]),
             Transform(bound_lo, tile4[1]),
             Transform(g_ex, tile4[2]),
@@ -1075,7 +1481,7 @@ class FourierStabilityScene(SciVidScene):
 
 
 # ---------------------------------------------------------------------------
-# Scene 7: Live 4-Lab Strip Continuation + Interactive Browser CTA
+# Scene 7: Alive 4-Lab Strip Continuation (Real 7x7 Poisson Tile 3!) + CTA
 # ---------------------------------------------------------------------------
 
 class InteractiveToolCtaScene(SciVidScene):
@@ -1084,24 +1490,26 @@ class InteractiveToolCtaScene(SciVidScene):
 
     def construct(self):
         from manim import (
-            Axes, Create, DOWN, FadeIn, Indicate, Line, ManimColor, Rectangle,
-            Square, UP, VGroup, Write)
+            Axes, DashedLine, DOWN, FadeIn, Indicate, Line, ManimColor,
+            Rectangle, Square, VGroup, Write)
 
-        # Incoming pixel-locked anchor matching Scene 6 end frame (Tile 4 at [+4.50, +1.55, 0])!
-        tile4 = _make_mini_stability_tile(self, center=(4.50, 1.55, 0.0), r_val=0.60)
+        # Incoming pixel-locked anchor matching Scene 6 end frame (Tile 4 at [+4.50, +1.75, 0])!
+        tile_y = 1.75
+        tile4 = _make_mini_stability_tile(self, center=(4.50, tile_y, 0.0), r_val=0.60)
         self.add(tile4)
 
-        # Build Tiles 1, 2, 3 cleanly matching Tile 4's 2.60 x 1.65 geometry at y = +1.55!
-        def make_tile1(cx=-4.50, cy=1.55):
+        def make_tile1(cx=-4.50, cy=tile_y):
             fr = Rectangle(width=2.60, height=1.65, stroke_color=self.ink(), stroke_width=1.8).set_fill(self.ink(), opacity=0.04).move_to([cx, cy, 0.0])
-            ax = Axes(x_range=[0.04, 0.52, 0.2], y_range=[0.85, 2.25, 0.5], x_length=2.2, y_length=1.3,
+            ax = Axes(x_range=[0.04, 0.50, 0.2], y_range=[0.20, 2.00, 0.5], x_length=2.2, y_length=1.3,
                       axis_config={"stroke_width": 0.0, "include_numbers": False, "include_tip": False, "include_ticks": False}).move_to([cx, cy, 0.0])
-            c = ax.plot(_rod_temp, x_range=[0.05, 0.51], color=self.ink(), stroke_width=2.4)
-            cen = Line(ax.c2p(0.12, _rod_temp(0.12)), ax.c2p(0.44, _rod_temp(0.44)), color=self.accent(), stroke_width=2.6)
-            fwd = Line(ax.c2p(0.28, _rod_temp(0.28)), ax.c2p(0.44, _rod_temp(0.44)), color=self.accent_alt(), stroke_width=2.6)
-            return VGroup(fr, c, cen, fwd)
+            c = ax.plot(_rod_temp, x_range=[0.05, 0.49], color=self.ink(), stroke_width=2.2)
+            xm, ym, sl = 0.25, _rod_temp(0.25), _rod_deriv(0.25)
+            tan = DashedLine(ax.c2p(xm - 0.11, ym - 0.11 * sl), ax.c2p(xm + 0.11, ym + 0.11 * sl), color=self.highlight(), stroke_width=2.2, dash_length=0.07)
+            cen = Line(ax.c2p(0.09, _rod_temp(0.09)), ax.c2p(0.41, _rod_temp(0.41)), color=self.accent(), stroke_width=2.5)
+            fwd = Line(ax.c2p(0.25, _rod_temp(0.25)), ax.c2p(0.41, _rod_temp(0.41)), color=self.accent_alt(), stroke_width=2.5)
+            return VGroup(fr, c, tan, cen, fwd)
 
-        def make_tile2(cx=-1.50, cy=1.55):
+        def make_tile2(cx=-1.50, cy=tile_y):
             fr = Rectangle(width=2.60, height=1.65, stroke_color=self.ink(), stroke_width=1.8).set_fill(self.ink(), opacity=0.04).move_to([cx, cy, 0.0])
             mat = VGroup()
             sz = 0.30
@@ -1110,50 +1518,55 @@ class InteractiveToolCtaScene(SciVidScene):
                     sq = Square(side_length=sz * 0.88, stroke_color=self.ink(), stroke_width=0.9)
                     sq.move_to([cx + (c - 1.5) * sz, cy + (1.5 - r) * sz, 0.0])
                     if r == c:
-                        sq.set_fill(self.accent(), opacity=0.55)
+                        sq.set_fill(self.accent(), opacity=0.58)
                     elif abs(r - c) == 1:
                         sq.set_fill(self.highlight(), opacity=0.45)
                     else:
-                        sq.set_fill(self.ink(), opacity=0.05)
+                        sq.set_fill(self.ink(), opacity=0.04)
                     mat.add(sq)
             return VGroup(fr, mat)
 
-        def make_tile3(cx=1.50, cy=1.55):
+        def make_tile3(cx=1.50, cy=tile_y):
+            # Genuine 7x7 discrete zero-boundary Jacobi Poisson solution (zero fake teal edges)!
             fr = Rectangle(width=2.60, height=1.65, stroke_color=self.ink(), stroke_width=1.8).set_fill(self.ink(), opacity=0.04).move_to([cx, cy, 0.0])
+            _, _, _, raw7, g7 = _relax_2d_poisson_states(n=7, n_iters=140)
+            u7 = raw7[-1]
             plate = VGroup()
-            sz = 0.24
-            for i in range(5):
-                for j in range(5):
-                    dist = math.hypot(i - 2, j - 2) / 2.83
-                    sq = Square(side_length=sz * 0.90, stroke_color=self.ink(), stroke_width=0.7)
-                    sq.set_fill(ManimColor(_heat_hex(max(0.0, 1.0 - dist))), opacity=0.90)
-                    sq.move_to([cx + (j - 2) * sz, cy + (2 - i) * sz, 0.0])
+            sz = 0.19
+            for i in range(7):
+                for j in range(7):
+                    norm = max(0.0, min(1.0, float(u7[i, j]) / g7))
+                    sq = Square(side_length=sz * 0.90, stroke_color=self.ink(), stroke_width=0.5, stroke_opacity=0.55)
+                    sq.set_fill(ManimColor(_heat_hex(norm)), opacity=0.92)
+                    sq.move_to([cx + (j - 3) * sz, cy + (3 - i) * sz, 0.0])
                     plate.add(sq)
             return VGroup(fr, plate)
 
         tile1 = make_tile1()
         tile2 = make_tile2()
         tile3 = make_tile3()
+        divider = Line([-5.65, 0.44, 0.0], [5.65, 0.44, 0.0], color=self.ink(), stroke_width=1.2, stroke_opacity=0.22)
 
-        takeaway = self.make_text("Try the live finite difference tool").move_to([0.0, -0.30, 0.0])
+        takeaway = self.make_text("Try the live finite difference tool").move_to([0.0, -0.25, 0.0])
         web_top = self.make_text("hanfengzhai.com/file/teaching/tools/", color=self.accent())
         web_bot = self.make_text("finite-difference-method/", color=self.accent())
-        web_grp = VGroup(web_top, web_bot).arrange(DOWN, buff=0.18).move_to([0.0, -1.65, 0.0])
-        code_line = self.make_text("github.com/hanfengzhai/scientific-videos", color=self.highlight()).move_to([0.0, -3.05, 0.0])
+        web_grp = VGroup(web_top, web_bot).arrange(DOWN, buff=0.16).move_to([0.0, -1.50, 0.0])
+        code_line = self.make_text("github.com/hanfengzhai/scientific-videos", color=self.highlight()).move_to([0.0, -2.75, 0.0])
 
-        # Beat 0: Bring in Tiles 1, 2, 3 beside Tile 4 and headline.
-        self.play_for_beat(0, FadeIn(tile1), FadeIn(tile2), FadeIn(tile3), FadeIn(takeaway), frac=1.00)
+        # Beat 0: Crisp 1.1s entrance of Tiles 1-3, divider & takeaway (no 6-second ghost crawl!).
+        b0_s, _ = self.beat_window(0)
+        self.play_to(b0_s + 1.10, FadeIn(tile1), FadeIn(tile2), FadeIn(tile3), FadeIn(divider), FadeIn(takeaway))
+        self.play_for_beat(0, Indicate(tile4[0], color=self.accent(), scale_factor=1.05), frac=1.00)
 
-        # Beat 1: Sweep subtle highlight across the 4 live-lab tiles while writing the browser URL (safe scale so frames never cross)!
-        self.play_for_beat(
-            1, Write(web_top), Write(web_bot),
-            Indicate(tile1[0], color=self.accent(), scale_factor=1.06),
-            Indicate(tile2[0], color=self.highlight(), scale_factor=1.06), frac=0.62)
-        self.play_for_beat(
-            1, Indicate(tile3[0], color=self.accent_alt(), scale_factor=1.06),
-            Indicate(tile4[0], color=self.accent(), scale_factor=1.06), frac=1.00)
+        # Beat 1: Word-synced 1-to-1 highlights ("central slopes" -> T1, "fast matrices" -> T2, "heated plates" -> T3, "calm waves" -> T4, "browser" -> URL)!
+        self.play_for_beat(1, Indicate(tile1[0], color=self.accent(), scale_factor=1.06), frac=0.34)
+        self.play_for_beat(1, Indicate(tile2[0], color=self.highlight(), scale_factor=1.06), frac=0.50)
+        self.play_for_beat(1, Indicate(tile3[0], color=self.accent_alt(), scale_factor=1.06), frac=0.66)
+        self.play_for_beat(1, Indicate(tile4[0], color=self.accent(), scale_factor=1.06), frac=0.80)
+        self.play_for_beat(1, Write(web_top), Write(web_bot), frac=1.00)
 
-        # Beat 2: Write GitHub repo link and finish with calm pulse on Tile 4.
-        self.play_for_beat(2, Write(code_line), frac=0.68)
-        self.play_for_beat(2, Indicate(tile4[0], color=self.highlight(), scale_factor=1.06), frac=1.00)
+        # Beat 2: Pulse browser link -> pulse Tile 4 on "push the ratio r past one half" -> write GitHub repo link!
+        self.play_for_beat(2, Indicate(web_grp, color=self.accent(), scale_factor=1.04), frac=0.36)
+        self.play_for_beat(2, Indicate(tile4[0], color=self.highlight(), scale_factor=1.06), frac=0.68)
+        self.play_for_beat(2, Write(code_line), frac=1.00)
         self.pad_to_cue()

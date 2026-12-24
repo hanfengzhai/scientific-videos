@@ -12,6 +12,9 @@ MACHINE_PATTERNS = (
     re.compile(r"[A-Za-z]:\\Users\\[a-zA-Z0-9._-]+"),
     re.compile(r"\bm[1-4]\s+mac\b", re.IGNORECASE),
     re.compile(r"\bmac" + r"book\b", re.IGNORECASE),
+    re.compile(r"\bm" + r"c[1-9]\b", re.IGNORECASE),
+    re.compile(r"\bsher" + r"lock\b", re.IGNORECASE),
+    re.compile(r"\bmar" + r"lowe\b", re.IGNORECASE),
     re.compile(r"ssh\s+-fN\s+-L\s+\S+\s+(?!<)[A-Za-z0-9._-]+"),
 )
 

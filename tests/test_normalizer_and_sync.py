@@ -258,17 +258,47 @@ def test_sentence_beats_write_exact_timings_json(tmp_path):
     assert beats_json.is_file()
     payload = json.loads(beats_json.read_text(encoding="utf-8"))
     assert len(payload["beats"]) == 2
-    assert payload["beats"][0]["start_s"] == pytest.approx(0.35, abs=0.02)
+    assert payload["beats"][0]["start_s"] == pytest.approx(0.25, abs=0.02)
     assert payload["beats"][1]["start_s"] > payload["beats"][0]["end_s"]
     assert tl.cue("s01_intro").duration_s > 4.0
+    srt_path, _ = asm.write_subtitles(tl)
+    srt_text = srt_path.read_text(encoding="utf-8")
+    assert "First short sentence." in srt_text
+    assert "Second linked sentence." in srt_text
 
 
 def test_scientific_tts_pronunciation_normalization():
     from scivid.voice import _pronounce_for_tts
 
-    spoken = "Backward Euler and Crank-Nicolson solve Cauchy problems."
+    spoken = "Backward Euler, Fourier, and Crank-Nicolson solve matrix A and u sub x x with step h for Cauchy."
     out = _pronounce_for_tts(spoken)
-    assert "Oiler" in out
-    assert "Crank Nickolson" in out
+    assert "Oy-ler" in out
+    assert "For-ee-ay" in out
+    assert "Crank Nicholson" in out
+    assert "matrix Ay" in out
+    assert "u sub double x" in out
+    assert "aitch" in out
     assert "Co-shee" in out
     assert "Euler" not in out
+
+
+def test_caption_wrapper_respects_phrase_boundaries_and_two_line_limit():
+    from scivid.assembler import MasterAssembler
+
+    samples = [
+        "Watching waves stay calm or blow up makes even more sense when you change the grid spacing and time step yourself.",
+        "Moving those four neighbors over and dividing by four shows each temperature u sub i j equals the average of its four neighbors plus a quarter of h squared times heat f sub i j.",
+        "Only three center diagonals hold numbers, so this tridiagonal matrix solves in one fast forward-and-back sweep, and the same rule extends to a flat plate.",
+        "Whether this explicit step stays smooth depends on one ratio r, spread rate alpha times time step delta t over grid spacing h squared.",
+        "An implicit step like Backward Euler fixes this by linking future neighbors together, solving a fast tridiagonal system with that same three-diagonal pattern.",
+    ]
+    for sentence in samples:
+        chunks = MasterAssembler._wrap_caption_chunks(sentence, 0.0, 6.0)
+        assert len(chunks) >= 2
+        rejoined = " ".join(c[2].replace("\n", " ") for c in chunks)
+        assert rejoined == sentence
+        for _, _, text in chunks:
+            lines = text.split("\n")
+            assert len(lines) <= 2
+            assert all(len(line) <= 44 for line in lines)
+            assert not lines[0].endswith((" blow", " each", " tridiagonal", " sub", " matrix", " the", " delta", " Backward", " two"))

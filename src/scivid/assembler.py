@@ -1,5 +1,5 @@
 from pathlib import Path
-import json, shutil, subprocess, time
+import json, re, shutil, subprocess, time
 
 from scivid.audio_ingest import Timeline, TimelineCue
 from scivid.manifest import ManifestLoader, load_profile
@@ -29,7 +29,7 @@ class MasterAssembler:
         if self.transition_s < 0.0:
             raise ValueError("transition_s must be >= 0")
 
-    def synthesize_voices(self, pad_s=1.4, min_duration_s=5.0):
+    def synthesize_voices(self, pad_s=0.95, min_duration_s=5.0):
         self.build_dir.mkdir(parents=True, exist_ok=True)
         work = self.build_dir / "scenes"
         work.mkdir(parents=True, exist_ok=True)
@@ -58,6 +58,11 @@ class MasterAssembler:
             reject_mixed_voice(scene.voice_kind, scene.voice_sources)
             self.write_status("running", 0.05 + 0.70 * index / n_scenes, scene.id, "normalize scene")
             clip = self.prepare_scene(scene, timeline, dry_fallback=dry_fallback)
+            actual_dur = float(self.normalizer.probe(clip)["duration_s"])
+            try:
+                timeline.cue(scene.id).duration_s = actual_dur
+            except ValueError:
+                pass
             scene_clips.append(clip)
         self.write_status("running", 0.80, "", "join scenes")
         cursor = 0.0
@@ -65,6 +70,7 @@ class MasterAssembler:
             cue.start_s = cursor
             cue.end_s = cursor + float(cue.duration_s)
             cursor = cue.end_s
+        timeline.save(self.build_dir / "timeline.json")
         joined = self.build_dir / f"{self.profile.name}_joined.mp4"
         self.join_scenes(scene_clips, joined)
         srt_path, ass_path = self.write_subtitles(timeline)
@@ -109,9 +115,9 @@ class MasterAssembler:
         if self.voice_backend != "silent" and not self._is_human_zoom_clip(scene, raw):
             voice_wav, speech_dur = self._synthesize_scene_voice(scene, duration, work)
             if self.fit_voice:
-                duration = max(5.0, speech_dur + 1.4)
+                duration = max(5.0, speech_dur + 0.95)
             else:
-                duration = max(duration, speech_dur + 1.0)
+                duration = max(duration, speech_dur + 0.85)
         if cue is not None:
             cue.duration_s = float(duration)
         if raw is None:
@@ -148,24 +154,272 @@ class MasterAssembler:
         self._xfade_join(clips, dst)
         return dst
 
+    @staticmethod
+    def _indivisible_spans(text):
+        """Return character spans [start, end) where a subtitle break must never occur."""
+        patterns = (
+            r"\b(?:two|step|grid spacing|spacing)\s+h\b",
+            r"\bh\s+squared\b",
+            r"\bdelta\s+t\b",
+            r"\bBackward\s+Euler\b",
+            r"\bCrank-Nicolson\b",
+            r"\b[uxfr]\s+sub\s+[a-z]+(?:\s+(?:plus|minus|double)\s+[a-z]+|\s+j)?\b",
+            r"\bG\s+of\s+theta\b",
+            r"\bmatrix\s+A\b",
+            r"\bu\s+(?:double\s+)?prime\b",
+            r"\bminus\s+u\s+double\s+prime\b",
+            r"\b(?:zero|one)\s+point\s+(?:four|six|two\s+five)\b",
+            r"\bone\s+half\b",
+            r"\b(?:minus|plus)\s+(?:one|two|four)\b",
+            r"\bcurve\s+point\b",
+            r"\b(?:left|right)\s+neighbor\b",
+            r"\b(?:left-side|right-side)\s+slope\b",
+            r"\bfour\s+neighbors\b",
+            r"\bsharpest\s+zigzag\b",
+            r"\btridiagonal\s+(?:matrix|system)\b",
+            r"\bblow(?:s)?\s+up\b",
+            r"\bsmooths\s+out\b",
+            r"\bpoint\s+i\b",
+            r"\brows\s+i\b",
+            r"\bcolumns\s+j\b",
+            r"\bratio\s+r\b",
+            r"\br\s+equals\b",
+            r"\bheat\s+[qf]\b",
+            r"\bspot\s+x\b",
+            r"\btemperature\s+u\b",
+            r"\btime\s+step\b",
+            r"\bmoment\s+by\s+moment\b",
+            r"\bfixes\s+this\b",
+            r"\bCrank-Nicolson\s+both\b",
+        )
+        spans = []
+        for pat in patterns:
+            for m in re.finditer(pat, text, flags=re.IGNORECASE):
+                spans.append((m.start(), m.end()))
+        return spans
+
+    @classmethod
+    def _find_clean_split(cls, text, target_idx, min_side=12, max_side=None):
+        """Find a phrase-safe, balanced split index near target_idx."""
+        articles_preps = {
+            "a", "an", "the", "this", "that", "these", "those", "each", "every",
+            "our", "your", "its", "their", "from", "to", "in", "on", "at", "by",
+            "of", "for", "with", "into", "over", "under", "across", "near", "past",
+            "and", "or", "yet", "so", "as", "like", "than", "sub", "minus", "plus",
+            "where", "when", "whether",
+        }
+        modifiers_verbs = {
+            "point", "matrix", "step", "rate", "heat", "bend", "slope", "spot",
+            "two", "four", "delta", "backward", "right", "left", "left-side",
+            "right-side", "curve", "sharpest", "both", "tridiagonal", "central",
+            "forward", "explicit", "implicit", "scaled", "unknown", "flat", "cold",
+            "smooth", "steady", "sharp", "wild", "calm", "blow", "blows", "smooths",
+            "links", "linking", "holds", "shows", "gives", "builds", "keeps",
+            "draws", "turns", "flips", "steps", "averaged", "future",
+        }
+        bad_right = {
+            "up", "out", "in", "off", "over", "down", "on", "to", "a", "i", "j",
+            "h", "t", "one", "two", "four", "five", "six", "half", "squared",
+            "prime", "both", "times", "alone", "euler", "neighbor",
+            "neighbors", "slope", "point", "zigzag",
+        }
+        spans = cls._indivisible_spans(text)
+
+        def inside_indivisible(pos):
+            return any(s < pos < e for s, e in spans)
+
+        n = len(text)
+        lo = max(min_side, target_idx - 28)
+        hi = min(n - min_side, target_idx + 28)
+        if max_side is not None:
+            lo = max(lo, n - max_side)
+            hi = min(hi, max_side)
+        if lo >= hi:
+            lo = max(min_side, min(target_idx, n - min_side))
+            hi = max(lo + 1, min(n - min_side, target_idx + 12))
+
+        # Tier 1: punctuation (comma/semicolon) outside weight lists and indivisible spans
+        candidates = []
+        for idx in range(lo, hi):
+            if text[idx] in (",", ";") and idx + 1 < n and text[idx + 1] == " ":
+                pos = idx + 1
+                if inside_indivisible(pos):
+                    continue
+                left_s = text[:pos].strip()
+                right_s = text[pos:].strip()
+                if left_s.endswith("minus one,") and right_s.startswith("two,"):
+                    continue
+                if left_s.endswith("one,") and right_s.startswith("minus two"):
+                    continue
+                if max_side is not None and (len(left_s) > max_side or len(right_s) > max_side):
+                    continue
+                # Avoid severely lopsided splits when breaking a single cue onto two lines
+                if max_side is not None and min(len(left_s), len(right_s)) > 0:
+                    if max(len(left_s), len(right_s)) / min(len(left_s), len(right_s)) > 2.05:
+                        continue
+                candidates.append((abs(pos - target_idx), pos))
+        if candidates:
+            candidates.sort()
+            return candidates[0][1]
+
+        # Tier 2: natural clause/conjunction boundaries (split BEFORE the connector)
+        connectors = (
+            " and ", " yet ", " so ", " where ", " when ", " because ",
+            " equals ", " gives ", " linking ", " making ", " solving ",
+            " dividing ", " keeping ", " flipping ", " updating ",
+            " holds ", " shows ", " builds ", " turns ", " multiplies ",
+            " with ", " from ", " into ", " across ", " below ", " above ",
+            " to ", " by ", " at ", " on ",
+        )
+        conn_cands = []
+        for sep in connectors:
+            pos = text.find(sep, lo, hi)
+            while pos != -1:
+                if not inside_indivisible(pos):
+                    left_s = text[:pos].strip()
+                    right_s = text[pos:].strip()
+                    lw = left_s.split()[-1].lower().strip(",.;:") if left_s else ""
+                    rw = right_s.split()[0].lower().strip(",.;:") if right_s else ""
+                    if lw not in articles_preps and lw not in modifiers_verbs and rw not in bad_right:
+                        if max_side is None or (len(left_s) <= max_side and len(right_s) <= max_side):
+                            bal = 0.0
+                            if max_side is not None and min(len(left_s), len(right_s)) > 0:
+                                ratio = max(len(left_s), len(right_s)) / min(len(left_s), len(right_s))
+                                if ratio > 2.0:
+                                    bal = 40.0 * (ratio - 1.8)
+                            conn_cands.append((bal + abs(pos - target_idx), pos))
+                pos = text.find(sep, pos + 1, hi)
+        if conn_cands:
+            conn_cands.sort()
+            return conn_cands[0][1]
+
+        # Tier 3: phrase-safe space with strong penalties for articles/indivisible spans/imbalance
+        space_cands = []
+        for idx in range(lo, hi):
+            if text[idx] != " ":
+                continue
+            left_s = text[:idx].strip()
+            right_s = text[idx + 1 :].strip()
+            if max_side is not None and (len(left_s) > max_side or len(right_s) > max_side):
+                continue
+            lw = left_s.split()[-1].lower().strip(",.;:") if left_s else ""
+            rw = right_s.split()[0].lower().strip(",.;:") if right_s else ""
+            penalty = 0.0
+            if inside_indivisible(idx):
+                penalty += 200.0
+            if lw in articles_preps:
+                penalty += 120.0
+            elif lw in modifiers_verbs:
+                penalty += 60.0
+            if rw in bad_right:
+                penalty += 90.0
+            if max_side is not None and min(len(left_s), len(right_s)) > 0:
+                ratio = max(len(left_s), len(right_s)) / min(len(left_s), len(right_s))
+                if ratio > 1.85:
+                    penalty += 35.0 * (ratio - 1.85)
+            space_cands.append((penalty + abs(idx - target_idx), idx))
+        if space_cands:
+            space_cands.sort()
+            return space_cands[0][1]
+        return -1
+
+    @classmethod
+    def _format_two_lines(cls, text, max_line=42):
+        clean = " ".join(str(text or "").split())
+        if len(clean) <= max_line:
+            return clean
+        split = cls._find_clean_split(clean, len(clean) // 2, min_side=10, max_side=max_line)
+        if split == -1:
+            split = cls._find_clean_split(clean, len(clean) // 2, min_side=10, max_side=max_line + 2)
+        if split == -1:
+            return clean
+        left = clean[:split].strip()
+        right = clean[split:].strip()
+        if left and right:
+            return f"{left}\n{right}"
+        return clean
+
+    @classmethod
+    def _wrap_caption_chunks(cls, text, start_s, end_s, max_chars=74, max_line=42):
+        clean = " ".join(str(text or "").split())
+        if not clean:
+            return []
+        if len(clean) <= max_chars:
+            formatted = cls._format_two_lines(clean, max_line=max_line)
+            lines = formatted.split("\n")
+            if len(lines) <= 2 and all(len(ln) <= max_line for ln in lines):
+                return [(float(start_s), float(end_s), formatted)]
+        # Recursively split into balanced phrase-safe chunks so every cue fits cleanly in <=2 lines of <=42 chars
+        n_parts = 3 if len(clean) > int(1.85 * max_chars) else 2
+        target = len(clean) // n_parts
+        split = cls._find_clean_split(clean, target, min_side=18)
+        if split == -1:
+            return [(float(start_s), float(end_s), cls._format_two_lines(clean, max_line=max_line))]
+        left = clean[:split].strip()
+        right = clean[split:].strip()
+        if not left or not right or len(left) >= len(clean) or len(right) >= len(clean):
+            return [(float(start_s), float(end_s), cls._format_two_lines(clean, max_line=max_line))]
+        frac = len(left) / max(1, len(left) + len(right))
+        t_mid = float(start_s) + frac * (float(end_s) - float(start_s))
+        out = []
+        out.extend(cls._wrap_caption_chunks(left, start_s, t_mid, max_chars=max_chars, max_line=max_line))
+        out.extend(cls._wrap_caption_chunks(right, t_mid, end_s, max_chars=max_chars, max_line=max_line))
+        return out
+
     def write_subtitles(self, timeline):
         srt_path = self.build_dir / "subtitles.srt"
         ass_path = self.build_dir / "subtitles.ass"
         lines = []
         ass_events = []
-        for index, scene in enumerate(self.manifest.scenes, start=1):
+        cue_idx = 1
+        fade = min(self.transition_s, 0.35) if len(self.manifest.scenes) > 1 and self.transition_s > 0.0 else 0.0
+        for s_idx, scene in enumerate(self.manifest.scenes):
             try:
                 cue = timeline.cue(scene.id)
-                start_s, end_s = cue.start_s, cue.end_s
+                start_s, end_s = float(cue.start_s), float(cue.end_s)
             except ValueError:
-                start_s, end_s = 0.0, scene.duration_s
-            text = (scene.on_screen or scene.title or scene.id).replace("\n", " ")
-            lines.append(str(index))
-            lines.append(f"{self._srt_time(start_s)} --> {self._srt_time(end_s)}")
-            lines.append(text)
-            lines.append("")
-            ass_events.append(
-                f"Dialogue: 0,{self._ass_time(start_s)},{self._ass_time(end_s)},Default,,0,0,0,,{text}")
+                start_s, end_s = 0.0, float(scene.duration_s)
+            shift = s_idx * fade
+            base_start = max(0.0, start_s - shift)
+            base_end = max(base_start + 0.1, end_s - shift)
+            beats_path = self.build_dir / "scenes" / f"{scene.id}_beats.json"
+            if not beats_path.is_file() and self.voice_options.get("voice_dir"):
+                cand = Path(self.voice_options["voice_dir"]) / beats_path.name
+                if cand.is_file():
+                    beats_path = cand
+            emitted = False
+            if beats_path.is_file():
+                try:
+                    raw = json.loads(beats_path.read_text(encoding="utf-8"))
+                    beats = raw.get("beats") if isinstance(raw, dict) else raw
+                    if isinstance(beats, list) and beats:
+                        before_idx = cue_idx
+                        for row in beats:
+                            b0 = base_start + float(row.get("start_s", 0.0))
+                            b1 = min(base_end, base_start + float(row.get("end_s", 0.0)))
+                            if b1 <= b0 + 0.05:
+                                continue
+                            for c0, c1, chunk in self._wrap_caption_chunks(row.get("text", ""), b0, b1):
+                                lines.append(str(cue_idx))
+                                lines.append(f"{self._srt_time(c0)} --> {self._srt_time(c1)}")
+                                lines.append(chunk)
+                                lines.append("")
+                                ass_chunk = chunk.replace("\n", r"\N")
+                                ass_events.append(
+                                    f"Dialogue: 0,{self._ass_time(c0)},{self._ass_time(c1)},Default,,0,0,0,,{ass_chunk}")
+                                cue_idx += 1
+                        emitted = cue_idx > before_idx
+                except Exception:
+                    emitted = False
+            if not emitted:
+                text = (scene.on_screen or scene.title or scene.id).replace("\n", " ")
+                lines.append(str(cue_idx))
+                lines.append(f"{self._srt_time(base_start)} --> {self._srt_time(base_end)}")
+                lines.append(text)
+                lines.append("")
+                ass_events.append(
+                    f"Dialogue: 0,{self._ass_time(base_start)},{self._ass_time(base_end)},Default,,0,0,0,,{text}")
+                cue_idx += 1
         with open(srt_path, "w", encoding="utf-8") as handle:
             handle.write("\n".join(lines) + "\n")
         print(f"---> saved data: {srt_path}")
@@ -241,7 +495,7 @@ class MasterAssembler:
         except ValueError:
             return False
 
-    def _synthesize_scene_voice(self, scene, duration, work, lead_s=0.35, beat_gap_s=0.20):
+    def _synthesize_scene_voice(self, scene, duration, work, lead_s=0.25, beat_gap_s=0.28):
         if self._voice_engine is None:
             self._voice_engine = load_voice_backend(self.voice_backend, **self.voice_options)
         wav = work / f"{scene.id}_voice.wav"
@@ -264,7 +518,7 @@ class MasterAssembler:
         return wav, speech_dur
 
     def _synthesize_scene_beats(self, scene, duration, work, out_wav, beats_json,
-                                lead_s=0.35, beat_gap_s=0.20):
+                                lead_s=0.25, beat_gap_s=0.28):
         part_wavs = []
         records = []
         cursor = float(lead_s)
@@ -317,7 +571,7 @@ class MasterAssembler:
         return out_wav
 
     def _mux_voice(self, video_src, voice_wav, dst, duration):
-        lead_ms = 350
+        lead_ms = 250
         cmd = [
             self.ffmpeg, "-y", "-i", str(video_src), "-i", str(voice_wav),
             "-filter_complex",
@@ -353,7 +607,7 @@ class MasterAssembler:
                 handle.write(f"file '{Path(clip).resolve()}'\n")
         cmd = [
             self.ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
-            "-c", "copy", str(dst)]
+            "-c", "copy", "-movflags", "+faststart", str(dst)]
         self._run(cmd)
         print(f"---> saved video: {dst}")
         return dst
