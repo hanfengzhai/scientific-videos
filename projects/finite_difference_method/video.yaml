@@ -1,137 +1,354 @@
 slug: finite_difference_method
-title: "How the Finite Difference Method Works"
+title: How the Finite Difference Method Works
+youtube_title: How the Finite Difference Method Works (A Complete Visual Guide)
 mode: solo
 voice_mode: cloned
 theme: slate_3b1b
-summary: A clear guide to the finite difference method, going from a heated 3D metal bar to central slopes, fast tridiagonal matrices, a 3D heated plate, big explicit steps that blow up, calm implicit waves, and a live browser tool.
-youtube_title: "How the Finite Difference Method Works"
 fps: 60
 width: 1920
 height: 1080
 lufs: -14.0
 transition_s: 0.0
 burn_subtitles: false
+summary: A calm, step-by-step visual guide to the finite difference method, from heat in a metal bar and Taylor series to sparse matrices, 3D grids, stability limits, implicit stepping, and moving waves.
 links:
-  doi: ""
-  arxiv: ""
+  web: https://hanfengzhai.com/file/teaching/tools/finite-difference-method/#1
   github: https://github.com/hanfengzhai/scientific-videos
-  web: https://hanfengzhai.com/file/teaching/tools/finite-difference-method/
 scenes:
   - id: s01_rod_problem
     kind: manim_3d
-    title: Turn a smooth bar into grid points
-    duration_s: 26.0
+    title: Heat along a metal bar
+    duration_s: 74.0
     speaker: host
     voice_kind: cloned
-    voice_sources: [cloned]
-    beat_kind: standard
     on_screen: Turn a smooth bar into grid points
+    equation: -\alpha u''(x) = q(x)
+    manim_scene: scenes/fdm_part1_stencils.py:RodDiscretizationScene
     beats:
-      - "Hold a flame under a cold metal bar with cool ends, and heat spreads out into a smooth steady hill."
-      - "In nature, temperature u is at every spot x along the bar, but a computer can hold only so many numbers."
-      - "This steady hill follows a heat law where added heat q matches spread rate alpha times its downward bend, minus u double prime."
-      - "To solve it, the finite difference method cuts the bar with equal step size h, keeping temperature u sub i at each grid point i."
-    equation: '-\alpha u''''(x) = q(x)'
-    manim_scene: scenes/fdm_scenes.py:RodDiscretizationScene
-    zoom_pip: false
-  - id: s02_central_stencil
+      - Picture a cold metal bar with both ends held in ice, while a steady flame warms its middle.
+      - Watch how heat spreads along the bar and rises smoothly into a calm, glowing temperature hill.
+      - Let x stand for position along the bar, going from zero at the left end to length L at the right.
+      - At each spot x, let u of x be the temperature, with end values u at zero and u at L fixed at zero.
+      - In nature, u of x has a value at every spot along the bar, which means endlessly many values.
+      - A real computer can store only a finite list of numbers, so we need a clean way to turn smooth physics into simple grid math.
+      - Before building that grid, notice the steady heat law that shapes this hill, minus alpha times u double prime equals q of x.
+      - Here q of x is the added heating rate at spot x, and alpha is how fast heat spreads through the metal.
+      - And minus u double prime measures how sharply the temperature hill bends down.
+      - To solve this law on a computer, the finite difference method cuts the bar into equal steps of size h.
+      - We number each grid point with index i, and keep one temperature u at i for every spot x at i.
+      - In this video, we move calmly from slope rules to matrices, 3D plates, time stepping, and moving waves, starting next with how Taylor series links nearby points.
+
+  - id: s02_taylor_series
     kind: manim_2d
-    title: Looking both ways cancels the slope error
-    duration_s: 26.0
+    title: Taylor series links nearby points
+    duration_s: 70.0
     speaker: host
     voice_kind: cloned
-    voice_sources: [cloned]
-    beat_kind: standard
-    on_screen: Looking both ways cancels the slope error
+    on_screen: Taylor series links a point to its neighbors
+    equation: u(x+h) = u(x) + h u'(x) + \frac{h^2}{2} u''(x) + \frac{h^3}{6} u'''(x) + \mathcal{O}(h^4)
+    manim_scene: scenes/fdm_part1_stencils.py:TaylorSeriesScene
     beats:
-      - "Our heat law needs how much the curve bends, so we first find its slope from those grid points alone."
-      - "A forward guess draws a line from our curve point at spot x sub i to its right neighbor u sub i plus one, tilting off the bending curve."
-      - "Looking both ways from left neighbor u sub i minus one to u sub i plus one cancels that tilt, so their difference over two h gives central slope u prime."
-      - "Cutting step size h in half cuts this central slope error by four, and comparing the slopes just left and right of point i next gives the bend u double prime."
-    equation: 'u''(x_i) \approx \frac{u_{i+1} - u_{i-1}}{2h}'
-    manim_scene: scenes/fdm_scenes.py:CentralStencilScene
-    zoom_pip: false
-  - id: s03_tridiagonal_bvp
+      - Now that we only store temperatures at grid points spaced by step size h, we face a clear question.
+      - How can we find slopes and bends like u prime and u double prime using only point values?
+      - The answer starts with Taylor series, which predicts a neighbor value u at x plus h from what happens right at x.
+      - Start with just the height u of x, which draws a flat line that misses the curve as soon as we step away.
+      - Add the slope term h times u prime of x, and now a straight tangent line hugs the curve right near x.
+      - Add the bend term, one half h squared times u double prime of x, and the curve bends smoothly to match our temperature hill.
+      - Add one more term, one sixth h cubed times u triple prime of x, which tracks how fast the bend itself changes.
+      - Everything beyond that sits in the tiny leftover term big O of h to the fourth.
+      - When step size h is small, higher powers like h cubed and h to the fourth shrink fast, so a few terms match the neighbor value.
+      - Even better, stepping left by replacing h with minus h flips the sign on every odd power while keeping every even power positive.
+      - That single sign flip is the key trick behind every finite difference rule, starting with the two simplest slope guesses next.
+
+  - id: s03_one_sided_diffs
     kind: manim_2d
-    title: Three points build a fast matrix
-    duration_s: 26.0
+    title: Forward and backward differences
+    duration_s: 68.0
     speaker: host
     voice_kind: cloned
-    voice_sources: [cloned]
-    beat_kind: standard
-    on_screen: Three points build a fast matrix
+    on_screen: One-sided slopes tilt off the true tangent
+    equation: D_+ u_i = \frac{u_{i+1}-u_i}{h} = u'(x_i) + \mathcal{O}(h)
+    manim_scene: scenes/fdm_part1_stencils.py:OneSidedDiffScene
     beats:
-      - "Taking the left slope from the right slope and dividing by h gives bend u double prime with weights one, minus two, and one over h squared."
-      - "This three-point rule is a stencil, where the minus sign flips weights to minus one, two, minus one, and dividing by alpha turns heat q into scaled heat f."
-      - "With both ends held at zero, this inside rule builds matrix A times u equals f, where matrix A holds the weights over h squared linking unknown temperatures u to scaled heat f."
-      - "Only three center diagonals hold numbers, so this tridiagonal matrix solves in one fast forward-and-back sweep, and the same rule works on a flat plate."
-    equation: 'u''''(x_i) \approx \frac{u_{i-1} - 2 u_i + u_{i+1}}{h^{2}}'
-    manim_scene: scenes/fdm_scenes.py:TridiagonalBvpScene
-    zoom_pip: false
-  - id: s04_2d_compass
+      - Taking our Taylor series for u at x sub i plus h, we can solve right away for the slope u prime at grid point x sub i.
+      - Take the current height u at i away from the right neighbor u at i plus one, then divide by step size h.
+      - We call this the forward difference D plus of u at i, and on screen it draws a straight chord from point i to its right neighbor.
+      - Because our curve bends down, that forward slope tilts below the true gold tangent line right at x sub i.
+      - What if we step to the left, taking left neighbor u at i minus one from u at i and dividing by h?
+      - That gives the backward difference D minus of u at i, whose slope tilts higher than the true tangent by the exact same first error amount.
+      - Taylor series shows why both tilt equally in size, because dividing the one-half h squared bend term by h leaves half h times u double prime.
+      - That straight-line error in h is written as big O of h, meaning a first-order rule.
+      - Watch what happens when we cut step size h in half, as the forward error drops right in half.
+      - Cutting error in half is good, and since forward and backward slopes tilt to opposite sides by the same amount, averaging them cancels that tilt next.
+
+  - id: s04_central_diff
+    kind: manim_2d
+    title: Central difference cancels tilt
+    duration_s: 72.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Looking both ways cuts error four times faster
+    equation: D_0 u_i = \frac{u_{i+1}-u_{i-1}}{2h} = u'(x_i) + \mathcal{O}(h^2)
+    manim_scene: scenes/fdm_part1_stencils.py:CentralDiffScene
+    beats:
+      - Look at the forward slope tilting a little low and the backward slope tilting just as high on our curved hill.
+      - When we average D plus and D minus, the center height u at i drops right out of the formula.
+      - This gives the central difference D zero of u at i.
+      - It equals right neighbor u at i plus one minus left neighbor u at i minus one, all over two h.
+      - On the graph, this draws a balanced chord across width two h from the left neighbor straight to the right neighbor.
+      - Look closely at how nearly parallel that cyan central chord sits beside the true gold tangent line.
+      - Taylor series explains why, because taking the left series from the right series wipes out the bend error term.
+      - The first error left behind grows like h squared times u triple prime, making central difference second order, or big O of h squared.
+      - Watch step size h cut in half on screen now, while the two h span shrinks with it.
+      - On the log-log chart of error against step size h, the forward line drops with slope one, while the central line drops with slope two.
+      - That cuts the central error four times smaller every time h halves, and adding those same two Taylor series gives us the second derivative next.
+
+  - id: s05_second_deriv
+    kind: manim_2d
+    title: The three-point bend stencil
+    duration_s: 74.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Three points measure how sharply a curve bends
+    equation: D^2 u_i = \frac{u_{i-1}-2u_i+u_{i+1}}{h^2} = u''(x_i) + \mathcal{O}(h^2)
+    manim_scene: scenes/fdm_part1_stencils.py:SecondDerivScene
+    beats:
+      - Our steady heat law needs the second derivative u double prime, which tells us how fast the slope itself changes from left to right.
+      - There are two simple ways to build it, and both give the exact same three-point formula.
+      - First, compare the slope just to the right of point i with the slope just to the left.
+      - Take the left slope from the right slope, then divide by step size h.
+      - Second, add the right Taylor series u at x plus h and the left series u at x minus h, so every odd derivative cancels out.
+      - That sum leaves twice u of x plus h squared times u double prime, so taking away twice u of x and dividing by h squared isolates the bend.
+      - Either way, we get the second difference D squared of u at i.
+      - It equals the left neighbor, minus twice the center value, plus the right neighbor, all divided by h squared.
+      - Those three weights, one, minus two, and one, all divided by h squared, form our well-known three-point stencil.
+      - On the graph, connect the left and right neighbors with a straight chord whose midpoint is their average.
+      - The signed shift from u at i to that midpoint matches half h squared times D squared of u at i.
+      - On a hot peak, that bend is negative, so heat flows out from the warm center.
+      - In pure math, shrinking step size h forever would send this h squared error to zero, until real computer rounding steps in next.
+
+  - id: s06_roundoff_error
+    kind: manim_2d
+    title: Truncation error meets computer rounding
+    duration_s: 74.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Shrinking h too far causes rounding noise
+    equation: E(h) \approx C h^p + \frac{2\varepsilon_{\mathrm{mach}}|u|}{h}
+    manim_scene: scenes/fdm_part1_stencils.py:RoundoffCurveScene
+    beats:
+      - You might ask, if smaller step size h cuts Taylor error so fast, why do we not just set h to ten to the negative fifteen?
+      - Let us test that on our first-derivative slopes in real 64-bit computer math, plotting total error E of h down to ten to the negative fifteen.
+      - Every 64-bit number keeps about sixteen digits, so each stored value carries a tiny rounding error called machine epsilon.
+      - Its size is near two point two times ten to the negative sixteen.
+      - At first, as h shrinks from right to left, our error dot moves smoothly down the Taylor slope C times h to the power p.
+      - Here C depends on the curve derivatives, and order p is one for the forward rule or two for the central rule.
+      - When h gets tiny, u at x plus h and u at x are nearly equal, so taking one from the other cancels their front digits.
+      - Dividing that leftover rounding noise from two stored values by a tiny h blows the error up like twice machine epsilon times the size of u over h.
+      - Watch the real curve turn sharply up into a clear V shape, with a best step size at the bottom.
+      - Second derivatives divide by h squared, so their rounding wall turns up even faster.
+      - For central slopes, that sweet spot sits near ten to the negative five, giving about eleven digits of accuracy, while smaller steps make the answer worse.
+      - Now that we know how to build accurate stencils and pick safe step sizes, Part Two puts these grid rules together across the whole metal bar.
+
+  - id: s07_poisson_1d
+    kind: manim_2d
+    title: Turning a bar into a sparse matrix
+    duration_s: 76.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Three-point rules build a fast tridiagonal matrix
+    equation: A\,\mathbf{u} = \mathbf{f}
+    manim_scene: scenes/fdm_part2_bvps.py:Poisson1dMatrixScene
+    beats:
+      - Let us bring our three-point stencil back to the bar with N inside points u one through u sub N between cold walls at zero.
+      - Our steady heat law says minus alpha times u double prime equals added heat q.
+      - First we divide both sides by spread rate alpha to get scaled heat f.
+      - Next, the front minus sign flips our stencil weights one, minus two, and one into minus one, plus two, and minus one, all over h squared.
+      - Slide that three-point bracket onto the first inside point u one, knowing the left wall u zero is fixed at zero.
+      - Because u zero drops out, row one of our matrix equation links only u one and u two to scaled heat f one.
+      - Slide the bracket to point two, point three, and point four, and each inside point writes one row linking only itself and its two direct neighbors.
+      - Together, all N rows pack neatly into matrix A times vector u equals vector f, where u holds all unknown temperatures and f holds all scaled heat values.
+      - Matrix A has factor one over h squared in front and nonzero numbers only on its three center diagonals, with zeros everywhere else.
+      - Because only three diagonals are nonzero, this tridiagonal matrix solves fast without heavy full-matrix math.
+      - One forward sweep clears the lower diagonal, and one backward sweep reads off every temperature u at i.
+      - That solve had both ends fixed at zero, so next we see how real wall rules like nonzero temperature or fixed heat flow fit into the same matrix.
+
+  - id: s08_boundary_conditions
+    kind: manim_2d
+    title: Wall rules and ghost points
+    duration_s: 74.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Ghost points keep wall rules second order
+    equation: \frac{u_1 - u_{-1}}{2h} = g_N \;\Rightarrow\; u_{-1} = u_1 - 2h g_N
+    manim_scene: scenes/fdm_part2_bvps.py:BoundaryConditionsScene
+    beats:
+      - Real engineering bars rarely sit at zero temperature on both ends, so we need a clean way to put any wall rule into our matrix.
+      - The simplest case is a Dirichlet wall, where the wall temperature is fixed to a known value g sub D at x equals zero.
+      - Because u zero is already known, we move the known u zero term over to the right-hand side vector f, leaving the rest of the matrix unchanged.
+      - Next, suppose the left wall is wrapped in insulation or fed by a heater.
+      - That sets the wall temperature slope u prime at zero to a known slope, or scaled heat flow, g sub N.
+      - This slope rule is called a Neumann wall condition, and a simple one-sided difference at the wall would drop our accuracy down to first order.
+      - To keep full second-order accuracy right at the wall, we place one helper point u at minus one a single step h outside the bar, called a ghost point.
+      - Now we write our balanced central slope across the wall, u one minus ghost point u at minus one over two h equals wall slope g sub N.
+      - Solving that short line gives ghost point u at minus one in terms of inside value u one and wall slope g sub N.
+      - Plugging u at minus one into the stencil right at x equals zero removes the ghost point and turns the wall value itself into row zero of matrix A.
+      - Mixing wall temperature and slope the same way handles air cooling at a wall, called a Robin condition.
+      - With all 1D stencils and wall rules in place, we can lift this exact neighbor idea from a 1D bar onto a flat 2D metal plate next.
+
+  - id: s09_laplacian_2d
     kind: manim_3d
-    title: Four neighbors balance every point on a plate
-    duration_s: 26.0
+    title: Five-point compass stencil in 2D
+    duration_s: 82.0
     speaker: host
     voice_kind: cloned
-    voice_sources: [cloned]
-    beat_kind: standard
     on_screen: Four neighbors balance every point on a plate
+    equation: -\nabla_h^2 u_{i,j} = \frac{4u_{i,j}-u_{i-1,j}-u_{i+1,j}-u_{i,j-1}-u_{i,j+1}}{h^2} = f_{i,j}
+    manim_scene: scenes/fdm_part2_bvps.py:Laplacian2dScene
     beats:
-      - "On a flat metal plate with zero-temperature edges, heat spreads up and down across rows i and left to right across columns j."
-      - "Adding both stencils gives center weight plus four and minus one on all four neighbors, divided by h squared to match heat f sub i j at that point."
-      - "Moving those four neighbors over and dividing by four shows each temperature u sub i j equals the average of its four neighbors plus a quarter of h squared times heat f sub i j."
-      - "Repeating that neighbor rule lifts the temperature hill to its steady glow, but watching heat move moment by moment means stepping forward in time too."
-    equation: 'u_{i,j} = \frac{1}{4}\bigl(u_{i+1,j} + u_{i-1,j} + u_{i,j+1} + u_{i,j-1} + h^{2} f_{i,j}\bigr)'
-    manim_scene: scenes/fdm_scenes.py:FivePointGridScene
-    zoom_pip: false
-  - id: s05_ftcs_stability
+      - Picture our metal bar stretched into a flat square metal plate with all four outer edges held cool at zero temperature.
+      - We cut the plate into a neat square grid of step size h, using row index i for up and down and column index j for left and right.
+      - Heat now spreads in both directions at once, so the steady plate law adds our flipped 1D bend stencil along rows and the exact same stencil along columns.
+      - Adding those two directions gives center weight plus four at point i, j.
+      - All four compass neighbors, north, south, east, and west, get weight minus one.
+      - Dividing that five-point stencil by h squared gives total grid bend, called minus the grid Laplacian of u at i, j.
+      - At every inside point, that matches the scaled heat source f at i, j.
+      - Notice what happens when we move the four neighbors to the right side and divide by four.
+      - Every steady temperature u at i, j equals its four-neighbor average, plus one quarter of h squared times scaled heat f at i, j.
+      - To solve the plate without factoring a huge 2D matrix, let us watch this neighbor rule work live as a 3D surface rising above the cold flat plate.
+      - Sweep after sweep, each inside point updates toward its four-neighbor average plus scaled heat.
+      - Nudging each update slightly further with relaxation weight omega between one and two helps the grid settle even faster.
+      - Watch the smooth 3D heat hill rise into its steady glow, and next let us ask how to make space stencils even more accurate.
+
+  - id: s10_higher_order
+    kind: manim_2d
+    title: Higher-order stencils and matrix width
+    duration_s: 70.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Five points reach fourth-order accuracy
+    equation: D_4^2 u_i = \frac{-u_{i-2}+16u_{i-1}-30u_i+16u_{i+1}-u_{i+2}}{12h^2} = u''(x_i) + \mathcal{O}(h^4)
+    manim_scene: scenes/fdm_part2_bvps.py:HigherOrderScene
+    beats:
+      - Every space stencil we built so far used only direct neighbors one step away, giving second-order accuracy where halving h cuts error four times.
+      - What if we want much tighter accuracy without making the grid super fine?
+      - By reaching one step further out to neighbors at minus two h and plus two h, we get extra weights to cancel out the h squared error term.
+      - Using Taylor series, or blending our step-size h and two h stencils, gives the five-point fourth-order stencil D four squared of u at i.
+      - Its weights are minus one, plus sixteen, minus thirty, plus sixteen, and minus one, all divided by twelve h squared.
+      - Because the first error left over now drops like h to the fourth power, watch what happens on our error chart when step size h cuts in half.
+      - The three-point rule cuts error four times when h halves, while the five-point rule cuts error sixteen times.
+      - Of course, that extra accuracy comes with a clear cost inside our matrix A.
+      - Side by side, the nonzero matrix width grows from three diagonals to five diagonals.
+      - Points right beside the walls also need one-sided rules, because reaching two steps out would cross the boundary.
+      - So far every heat hill sat frozen in steady balance, so in Part Three we watch temperature move step by step in time.
+
+  - id: s11_ftcs_heat
     kind: manim_3d
-    title: Big explicit time steps blow up
-    duration_s: 26.0
+    title: Explicit time stepping and the half limit
+    duration_s: 82.0
     speaker: host
     voice_kind: cloned
-    voice_sources: [cloned]
-    beat_kind: standard
-    on_screen: Big explicit time steps blow up
+    on_screen: Big explicit time steps blow up past one half
+    equation: u_i^{n+1} = r u_{i-1}^n + (1-2r) u_i^n + r u_{i+1}^n, \quad r = \frac{\alpha\Delta t}{h^2} \le \frac{1}{2}
+    manim_scene: scenes/fdm_part3_time.py:ExplicitHeatScene
     beats:
-      - "To see time stepping clearly, we go back to our metal bar, where temperature change in time u sub t equals spread rate alpha times space bend u sub double x, finding each point from the moment before."
-      - "Whether this explicit step stays smooth depends on one ratio r, spread rate alpha times time step delta t over step size h squared."
-      - "Following the bar forward in time builds a 3D sheet, and below one half, like r equals zero point four on the left, every bump smooths out."
-      - "At zero point six on the right, sending share r both ways takes out more heat than a point holds, flipping every step into wild zigzag spikes."
-    equation: 'r = \frac{\alpha \Delta t}{h^{2}} \le \frac{1}{2}'
-    manim_scene: scenes/fdm_scenes.py:ExplicitStabilityScene
-    zoom_pip: false
-  - id: s06_implicit_cfl
+      - To watch heat move in time clearly, let us step back onto our 1D metal bar with a warm starting bump in the middle.
+      - Now temperature u depends on both spot x and time t.
+      - It follows the unsteady heat law, where time change rate u sub t equals spread rate alpha times space bend u sub x x.
+      - Let u at point i and time step n be the grid temperature, spaced from the next step n plus one by time step delta t.
+      - A forward difference in time and our three-point stencil in space give the explicit Forward-Time Central-Space, or FTCS, update.
+      - It finds each new point straight from three known values one step earlier.
+      - Solving for the new value at step n plus one shows three simple weights.
+      - The center keeps share one minus two r, while left and right neighbors each send share r.
+      - Here r is the spread ratio, alpha times delta t over h squared, so the center weight stays zero or positive only when r is at or below one half.
+      - Now let us line up the changing bar step by step in time to build two 3D space-time sheets side by side.
+      - On the left, r is zero point four, so all three weights stay positive and every bump calms down into a smooth flat curve.
+      - On the right, r is zero point six, so the center weight turns negative and sends out more heat than a point holds.
+      - Every step then flips into wild zigzag spikes, which Fourier wave testing explains next.
+
+  - id: s12_von_neumann
     kind: manim_2d
-    title: Implicit steps keep every wave calm
-    duration_s: 26.0
+    title: Von Neumann stability and grid waves
+    duration_s: 76.0
     speaker: host
     voice_kind: cloned
-    voice_sources: [cloned]
-    beat_kind: standard
-    on_screen: Implicit steps keep every wave calm
+    on_screen: Fourier modes show why zigzags blow up first
+    equation: G_{\mathrm{FTCS}}(\theta) = 1 - 4r\sin^2\!\left(\frac{\theta}{2}\right), \quad |G(\theta)| \le 1
+    manim_scene: scenes/fdm_part3_time.py:VonNeumannScene
     beats:
-      - "To see why zigzags blow up at r equals zero point six, Fourier testing checks each wave wiggle theta, from smooth at zero to sharpest zigzag at pi."
-      - "The growth factor G of theta multiplies a wave each step, and explicit steps drop below minus one, making sharp zigzags flip sign and grow bigger."
-      - "An implicit step like Backward Euler fixes this by linking future neighbors together, solving a fast tridiagonal matrix with that same three-diagonal pattern."
-      - "Even when r jumps past one to one point two five, Backward Euler and the averaged implicit step Crank-Nicolson both keep the size of G of theta at or below one, so no wave blows up."
-    equation: '|G(\theta)| \le 1'
-    manim_scene: scenes/fdm_scenes.py:FourierStabilityScene
-    zoom_pip: false
-  - id: s07_cta
+      - Why did that wild blow-up at r equals zero point six always attack the sharpest point-to-point zigzag first?
+      - Von Neumann stability testing answers this by breaking any grid curve into pure Fourier waves, e to the i times j theta.
+      - Here we use j for the grid point so i can stand for the imaginary unit, and grid angle theta equals wave number k times step size h.
+      - Wave number k measures how tightly packed the ripples are along the bar.
+      - Think of theta as a clean dial of wave sharpness, starting from a flat smooth wave at theta equals zero.
+      - As theta grows toward pi, it tightens all the way into the sharpest up-and-down zigzag.
+      - Plugging one wave into our explicit rule multiplies it each step by one growth factor, G sub F T C S of theta.
+      - That factor equals one minus four r times sine squared of theta over two.
+      - For the solver to stay calm, the size of G must stay at or below one for every angle theta.
+      - Watch red explicit as r climbs to zero point six, where smooth waves stay near plus one while the zigzag at pi drops below minus one.
+      - Because G at pi sits below minus one, every step flips that zigzag and stretches it taller, explaining the exact blow-up we just saw in 3D.
+      - Because r equals alpha delta t over h squared, halving h forces a four times smaller time step, so next we lift that limit with implicit stepping.
+
+  - id: s13_implicit_cn
+    kind: manim_3d
+    title: Implicit steps and Crank-Nicolson
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Implicit steps stay calm for any time step
+    equation: G_{\mathrm{BE}}(\theta) = \frac{1}{1+4r\sin^2(\theta/2)}, \quad G_{\mathrm{CN}}(\theta) = \frac{1-2r\sin^2(\theta/2)}{1+2r\sin^2(\theta/2)}
+    manim_scene: scenes/fdm_part3_time.py:ImplicitSteppingScene
+    beats:
+      - Explicit steps blew up because each point looked only at old neighbors from step n, without linking to the new temperatures forming at step n plus one.
+      - Implicit stepping flips that idea around by writing the three-point space stencil at the new time step n plus one.
+      - That rule is called Backward Euler, and linking new neighbors builds a matrix equation with the exact same fast three-diagonal pattern we solved in Part Two.
+      - Blending half of the old step and half of the new step gives Crank-Nicolson.
+      - It keeps the same fast tridiagonal solve while lifting time accuracy from first order to second order.
+      - Let us test both implicit growth factors, G sub B E and G sub C N, as we push r up to one point five.
+      - Watch red explicit dive deep into the danger zone, while cyan Backward Euler, G sub B E, stays smoothly between zero and one for every angle theta.
+      - Gold Crank-Nicolson, G sub C N, bends gently toward minus one, but stays safely inside the calm band.
+      - Both keep the size of G of theta at or below one for every positive r, so no wave ever blows up.
+      - Now let us check that math in 3D at r equals one point five, right beside the blowing-up explicit sheet.
+      - While the explicit cube tears apart in a few steps, the implicit Backward Euler 3D sheet moves smoothly forward without a single stray spike.
+      - Implicit stepping solves heat spread smoothly at large steps, and next we turn to a new kind of partial differential equation, or PDE, waves that travel steadily across space.
+
+  - id: s14_advection_waves
     kind: manim_2d
-    title: Try the live finite difference tool
-    duration_s: 18.0
+    title: Moving waves, CFL, smearing, and ripples
+    duration_s: 88.0
     speaker: host
     voice_kind: cloned
-    voice_sources: [cloned]
-    beat_kind: standard
-    on_screen: Try the live finite difference tool
+    on_screen: Waves need CFL at most one and fine grids
+    equation: u_t + c\,u_x = 0, \quad |\nu| = \left|\frac{c\,\Delta t}{h}\right| \le 1, \quad k^* h = \sin\theta \;\; (D_0)
+    manim_scene: scenes/fdm_part3_time.py:AdvectionWaveScene
     beats:
-      - "Watching waves stay calm or blow up makes even more sense when you change the step size h and time step yourself."
-      - "Every piece we just built, from central slopes and fast matrices to heated plates and calm waves, runs live right in your browser."
-      - "Open the live tool linked below, push the ratio r past one half, and see the finite difference method come alive."
-    equation: ""
-    manim_scene: scenes/fdm_scenes.py:InteractiveToolCtaScene
-    zoom_pip: false
+      - Heat spreads equally in both directions, while a moving wave carries a signal steadily one way at speed c.
+      - That motion follows the advection equation, where time change rate u sub t plus wave speed c times space slope u sub x equals zero.
+      - A central explicit rule blows up here since its growth factor sits above one, so our stencil must match which way the wave comes from.
+      - When speed c moves right, the Upwind rule looks left, where the incoming wave arrives.
+      - It uses the Courant-Friedrichs-Lewy, or CFL, ratio, Greek letter nu equal to c times delta t over step size h.
+      - Here nu counts how many grid cells the wave crosses per step, so the CFL rule needs size of nu at or below one.
+      - Now let us race two real wave solvers against the exact white traveling bump at CFL number nu equal to zero point six.
+      - Cyan Upwind stays smooth and ripple-free, but it slowly flattens and smears the peak because its growth factor on shorter waves sits below one, an error called dissipation.
+      - Gold Lax-Wendroff is second order and keeps peak height much better, but leaves small trailing ripples behind the wave.
+      - Why do those trailing ripples appear?
+      - On a central-difference grid, a wave with true angle theta equal to k h behaves like an effective grid angle k star times h equal to sine of theta.
+      - Plotting sine of theta below the straight diagonal line shows that short waves near pi move slower than true speed c.
+      - That speed lag across wave sizes is called dispersion, so keeping smearing and ripples small needs at least ten grid points across every wave bump.
+
+  - id: s15_recap_cta
+    kind: manim_2d
+    title: Full roadmap recap and live studio
+    duration_s: 54.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Explore all eighteen live finite difference labs
+    manim_scene: scenes/fdm_part3_time.py:FullRecapCtaScene
+    beats:
+      - Zooming back out from waves, see how one simple idea carried us through the whole world of numerical PDEs.
+      - First, Taylor series turned smooth slopes and bends into grid stencils, balanced carefully between Taylor error and computer rounding.
+      - Second, putting those stencils together with ghost-point wall rules built fast 1D matrices, 3D heat hills in 2D, and fourth-order stencils.
+      - Third, time stepping showed why explicit heat steps follow r at most one half, while Fourier modes prove implicit steps stay calm.
+      - We also saw why moving waves trade smearing for ripples under the CFL rule.
+      - Every single lab we walked through today, across all eighteen live slides, runs right in your browser with sliders you can drag yourself.
+      - Open the live studio linked below, test your own step sizes and stability limits, and see the finite difference method come alive.

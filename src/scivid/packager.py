@@ -70,8 +70,6 @@ class ReleasePackager:
         if link_lines:
             lines.extend(["", "Links"])
             lines.extend(link_lines)
-        if links.github:
-            lines.extend(["", f"Code and notes: {links.github}"])
         lines.append("")
         return "\n".join(lines)
 

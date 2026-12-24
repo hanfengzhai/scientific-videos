@@ -95,7 +95,7 @@ class ClipNormalizer:
     def measure_loudness(self, path):
         path = Path(path)
         cmd = [
-            self.ffmpeg, "-i", str(path), "-af",
+            self.ffmpeg, "-i", str(path), "-vn", "-af",
             f"loudnorm=I={self.lufs}:TP={TRUE_PEAK}:LRA={LOUDNESS_RANGE}:print_format=json",
             "-f", "null", "-"]
         result = subprocess.run(cmd, check=True, capture_output=True, text=True)

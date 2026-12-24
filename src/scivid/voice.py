@@ -200,11 +200,16 @@ class EdgeTtsVoice(VoiceBackend):
 _SCIENTIFIC_TTS_PRONUNCIATION = (
     (r"\bEuler\b", "Oy-ler"),
     (r"\bCrank-Nicolson\b", "Crank Nicholson"),
-    (r"\bDirichlet\b", "Deer-ee-shlay"),
+    (r"\bLax-Wendroff\b", "Lax Wendroff"),
+    (r"\bDirichlet\b", "Dee-rish-lay"),
     (r"\bNeumann\b", "Noy-mahn"),
     (r"\bCauchy\b", "Co-shee"),
+    (r"\bFTCS\b", "F T C S"),
+    (r"\bCFL\b", "C F L"),
+    (r"\bPDEs\b", "P D E s"),
+    (r"\bPDE\b", "P D E"),
     (r"\bu sub x x\b", "u sub double x"),
-    (r"\bmatrix A\b", "matrix Ay"),
+    (r"\bmatrix A\b(?![.,?!])", "matrix Ay"),
     (r"\bh\b", "aitch"),
 )
 

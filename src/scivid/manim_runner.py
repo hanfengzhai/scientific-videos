@@ -195,8 +195,10 @@ class ManimSceneBuilder:
         env["SCIVID_DURATION_S"] = f"{float(duration_s):.6f}"
         env["SCIVID_THEME"] = self.tokens.name
         src_root = str(Path(__file__).resolve().parents[1])
+        proj_root = str(self.project_dir)
         old = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = src_root if not old else src_root + os.pathsep + old
+        parts = [src_root, proj_root] + ([old] if old else [])
+        env["PYTHONPATH"] = os.pathsep.join(parts)
         tex_dirs = _tex_bin_dirs()
         if tex_dirs:
             cur_path = env.get("PATH", "")
@@ -410,10 +412,34 @@ def _build_scene_classes():
             self._used_s += dt
             return dt
 
-        def play_for_beat(self, idx, *animations, total_beats=4, frac=1.0, min_s=0.20, **kwargs):
+        def play_for_beat(self, idx, *animations, total_beats=4, frac=1.0, min_s=0.20, max_anim_s=1.50, **kwargs):
             start_s, end_s = self.beat_window(idx, total_beats=total_beats)
             target_s = start_s + float(frac) * (end_s - start_s)
-            return self.play_to(target_s, *animations, min_s=min_s, **kwargs)
+            dt = max(float(min_s), float(target_s) - self._used_s)
+            if animations:
+                if max_anim_s is not None and dt > float(max_anim_s):
+                    anim_dt = float(max_anim_s)
+                    self.play(*animations, run_time=anim_dt, **kwargs)
+                    self._used_s += anim_dt
+                    rem = dt - anim_dt
+                    if rem > 1.0e-3:
+                        self.wait(rem)
+                        self._used_s += rem
+                    return dt
+                self.play(*animations, run_time=dt, **kwargs)
+            else:
+                self.wait(dt)
+            self._used_s += dt
+            return dt
+
+        def fade_out_at_end(self, *animations, fade_s=0.75, margin_s=0.12):
+            t_end = self.cue_seconds() - float(margin_s)
+            hold_until = t_end - float(fade_s)
+            if hold_until > self._used_s + 0.05:
+                self.play_to(hold_until)
+            if animations:
+                self.play_to(t_end, *animations)
+            self.pad_to_cue()
 
         def ink(self):
             return _hex_to_manim(manim, self.tokens["ink"])
@@ -496,10 +522,34 @@ def _build_scene_classes():
             self._used_s += dt
             return dt
 
-        def play_for_beat(self, idx, *animations, total_beats=4, frac=1.0, min_s=0.20, **kwargs):
+        def play_for_beat(self, idx, *animations, total_beats=4, frac=1.0, min_s=0.20, max_anim_s=1.50, **kwargs):
             start_s, end_s = self.beat_window(idx, total_beats=total_beats)
             target_s = start_s + float(frac) * (end_s - start_s)
-            return self.play_to(target_s, *animations, min_s=min_s, **kwargs)
+            dt = max(float(min_s), float(target_s) - self._used_s)
+            if animations:
+                if max_anim_s is not None and dt > float(max_anim_s):
+                    anim_dt = float(max_anim_s)
+                    self.play(*animations, run_time=anim_dt, **kwargs)
+                    self._used_s += anim_dt
+                    rem = dt - anim_dt
+                    if rem > 1.0e-3:
+                        self.wait(rem)
+                        self._used_s += rem
+                    return dt
+                self.play(*animations, run_time=dt, **kwargs)
+            else:
+                self.wait(dt)
+            self._used_s += dt
+            return dt
+
+        def fade_out_at_end(self, *animations, fade_s=0.75, margin_s=0.12):
+            t_end = self.cue_seconds() - float(margin_s)
+            hold_until = t_end - float(fade_s)
+            if hold_until > self._used_s + 0.05:
+                self.play_to(hold_until)
+            if animations:
+                self.play_to(t_end, *animations)
+            self.pad_to_cue()
 
         def ink(self):
             return _hex_to_manim(manim, self.tokens["ink"])
