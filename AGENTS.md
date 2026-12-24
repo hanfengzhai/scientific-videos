@@ -30,6 +30,7 @@ Each scene needs a short on-screen line, at most one equation, and a speaker tag
 - **Exact sentence-to-visual sync and continuous transitions:** Every animation must match the exact sentence currently being spoken (use per-sentence `beats` so visuals never freeze while narrating new ideas), and every visual must transition smoothly from the previous scene into the next.
 - **Explain every equation variable physically:** Whenever any equation appears on screen, clearly explain the physical meaning of every variable in spoken narration and highlight each symbol as it is named.
 - **Simple everyday words:** Whenever a simpler, easier word conveys the same meaning, always use the simpler word.
+- **No URLs inside videos:** Never display or speak raw URLs or domain addresses (`http://`, `https://`, `www.`, `.com`, `.org`, `.edu`, `.io`, `github.com/...`) on any video frame, closing card, slide-in-video overlay, narration, or subtitle. Keep all links strictly in `video.yaml` `links:` for the external description.
 - **Multi-agent correctness audit:** Audit every statement, equation, sign convention, boundary assumption, simulation helper, and rendered frame before publishing.
 - **Beat limits and voice separation:** At most one equation per beat; soft warning above 12 on-screen words; hard cap 16 words on a standard beat (24 on `worked_example`). Never mix a real human voice and a cloned voice inside the same scene.
 

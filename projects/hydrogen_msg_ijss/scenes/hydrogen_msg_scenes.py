@@ -131,11 +131,11 @@ class ClosingCtaScene(SciVidScene):
         from manim import DOWN, FadeIn, UP, VGroup, Write
 
         takeaway = self.make_text("Smaller samples trap more hydrogen")
-        web = self.make_text("hanfengzhai.github.io/HydrogenMSG.html", color=self.accent())
-        code = self.make_text("github.com/hanfengzhai/HydrogenMSG", color=self.highlight())
-        stack_group = VGroup(takeaway, web, code).arrange(DOWN, buff=0.55)
+        app_line = self.make_text("Live web app and open-source code", color=self.accent())
+        desc_line = self.make_text("Linked in the description below", color=self.highlight())
+        stack_group = VGroup(takeaway, app_line, desc_line).arrange(DOWN, buff=0.55)
         stack_group.move_to([0.0, 0.0, 0.0])
         self.play_timed(FadeIn(takeaway), base_s=0.8)
-        self.play_timed(Write(web), base_s=1.0)
-        self.play_timed(Write(code), base_s=1.0)
+        self.play_timed(Write(app_line), base_s=1.0)
+        self.play_timed(Write(desc_line), base_s=1.0)
         self.pad_to_cue()

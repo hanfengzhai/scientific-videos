@@ -692,17 +692,17 @@ class FullRecapCtaScene(SciVidScene):
                 Indicate(cards[b_i - 1], color=col, scale_factor=1.04),
                 frac=1.00)
 
-        # Beat 5: Reveal 18-slide interactive studio link card
-        studio_box = RoundedRectangle(corner_radius=0.14, width=11.8, height=1.12, stroke_color=self.highlight(), stroke_width=2.6)
+        # Beat 5: Reveal 18-slide live studio callout card (no URLs on screen)
+        studio_box = RoundedRectangle(corner_radius=0.14, width=10.6, height=1.12, stroke_color=self.highlight(), stroke_width=2.6)
         studio_box.set_fill(ManimColor("#172336"), opacity=0.90)
         studio_box.move_to([0.0, -1.65, 0.0])
-        studio_url = self.make_text("hanfengzhai.com/file/teaching/tools/finite-difference-method/", color=self.highlight()).scale(0.84)
-        if studio_url.width > 11.2:
-            studio_url.scale_to_fit_width(11.2)
-        studio_url.move_to(studio_box.get_center())
-        self.play_for_beat(5, FadeIn(studio_box), FadeIn(studio_url), frac=1.00)
+        studio_label = self.make_text("Live Finite Difference Studio (18 Labs)", color=self.highlight()).scale(0.92)
+        if studio_label.width > 10.0:
+            studio_label.scale_to_fit_width(10.0)
+        studio_label.move_to(studio_box.get_center())
+        self.play_for_beat(5, FadeIn(studio_box), FadeIn(studio_label), frac=1.00)
 
-        # Beat 6: Reveal open-source repository link and hold calmly to end
-        repo_url = self.make_text("github.com/hanfengzhai/scientific-videos", color=self.accent()).scale(0.84).move_to([0.0, -2.85, 0.0])
-        self.play_for_beat(6, FadeIn(repo_url), Indicate(studio_box, color=self.highlight()), frac=0.75)
+        # Beat 6: Point calmly to description links below (no URLs in video) and hold to end
+        desc_note = self.make_text("Live studio and open-source code linked below", color=self.accent()).scale(0.84).move_to([0.0, -2.85, 0.0])
+        self.play_for_beat(6, FadeIn(desc_note), Indicate(studio_box, color=self.highlight()), frac=0.75)
         self.pad_to_cue()

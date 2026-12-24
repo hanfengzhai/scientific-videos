@@ -51,7 +51,7 @@ Keep personal voice reference clips outside version control (for example under t
 
 ## Video writing and design standards
 
-Every project in this repository follows eight core rules enforced by `scivid lint` and scene checks:
+Every project in this repository follows nine core rules enforced by `scivid lint` and scene checks:
 
 1. Every spoken sentence flows smoothly from the previous sentence and leads into the next across the whole video.
 2. Open with a vivid, curiosity-grabbing visual hook.
@@ -61,6 +61,7 @@ Every project in this repository follows eight core rules enforced by `scivid li
 6. Explain the physical meaning of every variable shown in an equation.
 7. Always pick the simplest everyday word choice across titles, on-screen text, narration, and subtitles (checked automatically by `scivid lint`).
 8. Keep a calm, unhurried teaching pace (~15–20 minutes for a full multi-part topic; never compress a multi-slide course into 2–4 rushed minutes) with zero audio lags (`0.000 s` stream offset via single-pass audio mastering).
+9. Never put URLs or web addresses inside videos (on frames, slides, closing cards, narration, or subtitles); keep all clickable links strictly in `video.yaml` `links:` for the external video description.
 
 ## Architecture
 

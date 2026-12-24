@@ -349,6 +349,10 @@ COMPLEX_WORD_REPLACEMENTS = {
 class BeatLinter:
     EQUATION_RE = re.compile(r"(\$[^$]+\$|\\\(|\\\[|\\frac|\\sigma|\\theta)")
     INLINE_MATH_RE = re.compile(r"\$[^$]+\$|\\\([^)]+\\\)|\\\[[^\]]+\\\]")
+    URL_RE = re.compile(
+        r"(?:https?://|www\.|\b[A-Za-z0-9-]+\.(?:com|org|edu|io|net|gov|dev)\b)",
+        re.IGNORECASE,
+    )
     COMPLEX_WORD_RE = re.compile(
         r"(?<![A-Za-z0-9_\\])("
         + "|".join(re.escape(w) for w in sorted(COMPLEX_WORD_REPLACEMENTS, key=len, reverse=True))
@@ -404,6 +408,11 @@ class BeatLinter:
             if not field_text:
                 continue
             plain = self.INLINE_MATH_RE.sub(" ", field_text)
+            url_hit = self.URL_RE.search(plain)
+            if url_hit:
+                issues.append(LintIssue(
+                    scene.id, "FAIL",
+                    f"URL '{url_hit.group(0)}' is forbidden inside video text/narration (keep links in description metadata only)"))
             for match in self.COMPLEX_WORD_RE.finditer(plain):
                 raw = match.group(1)
                 key = raw.lower()

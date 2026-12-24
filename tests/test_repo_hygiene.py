@@ -17,6 +17,10 @@ MACHINE_PATTERNS = (
     re.compile(r"\bmar" + r"lowe\b", re.IGNORECASE),
     re.compile(r"ssh\s+-fN\s+-L\s+\S+\s+(?!<)[A-Za-z0-9._-]+"),
 )
+VIDEO_URL_RE = re.compile(
+    r"(?:https?://|www\.|\b[A-Za-z0-9-]+\.(?:com|org|edu|io|net|gov|dev)\b)",
+    re.IGNORECASE,
+)
 
 
 def _tracked_files():
@@ -76,3 +80,35 @@ def test_no_specific_machine_or_internal_host_names():
             if pattern.search(text):
                 hits.append((name, pattern.pattern))
     assert hits == []
+
+
+def test_video_scenes_contain_no_urls():
+    scene_files = list((ROOT / "projects").glob("*/scenes/*.py")) + list((ROOT / "examples").glob("*/scenes/*.py"))
+    assert scene_files, "Expected at least one video scene module"
+    hits = []
+    for path in scene_files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        match = VIDEO_URL_RE.search(text)
+        if match:
+            hits.append((str(path.relative_to(ROOT)), match.group(0)))
+    assert hits == []
+
+
+def test_beat_linter_rejects_urls_in_video_text():
+    from scivid.manifest import BeatLinter, SceneSpec, VideoManifest
+
+    bad_scene = SceneSpec(
+        id="s01_bad_url",
+        kind="manim_2d",
+        title="Closing",
+        on_screen="Visit example.com for slides",
+        beats=("Open https://github.com/example/repo now.",),
+    )
+    manifest = VideoManifest(
+        slug="url_check", title="URL Check", mode="solo",
+        voice_mode="cloned", theme="slate_3b1b", scenes=(bad_scene,),
+    )
+    linter = BeatLinter()
+    issues = linter.lint(manifest)
+    assert not linter.passed(issues)
+    assert any("URL" in item.message for item in issues)
