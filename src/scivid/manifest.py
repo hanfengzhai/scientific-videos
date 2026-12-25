@@ -99,6 +99,7 @@ class SceneSpec:
     on_screen: str = ""
     narration: str = ""
     beats: tuple = ()
+    beat_speakers: tuple = ()
     equation: str = ""
     manim_scene: str = ""
     zoom_pip: bool = False
@@ -111,8 +112,23 @@ class SceneSpec:
         _require(self.voice_kind in ALLOWED_VOICE_KINDS, f"unknown voice_kind: {self.voice_kind}")
         _require(self.beat_kind in ALLOWED_BEAT_KINDS, f"unknown beat_kind: {self.beat_kind}")
         _require(isinstance(self.narration, str), "narration must be a string")
-        clean_beats = tuple(str(item).strip() for item in (self.beats or ()) if str(item).strip())
-        object.__setattr__(self, "beats", clean_beats)
+        clean_beats = []
+        clean_speakers = []
+        explicit_speakers = tuple(self.beat_speakers or ())
+        for idx, item in enumerate(self.beats or ()):
+            if isinstance(item, dict):
+                txt = str(item.get("text", "")).strip()
+                spk = str(item.get("speaker") or self.speaker).strip()
+            else:
+                txt = str(item).strip()
+                spk = str(explicit_speakers[idx]).strip() if idx < len(explicit_speakers) else self.speaker
+            if not txt:
+                continue
+            _require(spk in ALLOWED_SPEAKERS, f"unknown beat speaker: {spk}")
+            clean_beats.append(txt)
+            clean_speakers.append(spk)
+        object.__setattr__(self, "beats", tuple(clean_beats))
+        object.__setattr__(self, "beat_speakers", tuple(clean_speakers))
         if clean_beats and not self.narration.strip():
             object.__setattr__(self, "narration", " ".join(clean_beats))
         _require(float(self.duration_s) > 0.0, "duration_s must be positive")
@@ -122,6 +138,11 @@ class SceneSpec:
             _require(src in ALLOWED_VOICE_KINDS, f"unknown voice source: {src}")
         if not isinstance(self.slide, SlideSpec):
             object.__setattr__(self, "slide", SlideSpec(**dict(self.slide)))
+
+    def beat_speaker(self, index):
+        if 0 <= int(index) < len(self.beat_speakers):
+            return self.beat_speakers[int(index)]
+        return self.speaker
 
 
 @dataclass(frozen=True)
@@ -250,12 +271,19 @@ class ManifestLoader:
     def _to_mapping(self, manifest):
         scenes = []
         for scene in manifest.scenes:
+            multi_spk = any(spk != scene.speaker for spk in scene.beat_speakers)
+            if multi_spk:
+                beats_out = [
+                    {"speaker": spk, "text": txt}
+                    for spk, txt in zip(scene.beat_speakers, scene.beats)]
+            else:
+                beats_out = list(scene.beats)
             scenes.append({
                 "id": scene.id, "kind": scene.kind, "title": scene.title,
                 "duration_s": scene.duration_s, "speaker": scene.speaker,
                 "voice_kind": scene.voice_kind, "voice_sources": list(scene.voice_sources),
                 "beat_kind": scene.beat_kind, "on_screen": scene.on_screen,
-                "narration": scene.narration, "beats": list(scene.beats),
+                "narration": scene.narration, "beats": beats_out,
                 "equation": scene.equation, "manim_scene": scene.manim_scene,
                 "zoom_pip": scene.zoom_pip,
                 "slide": {

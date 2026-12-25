@@ -560,33 +560,42 @@ class MasterAssembler:
         return wav, speech_dur
 
     def _synthesize_scene_beats(self, scene, duration, work, out_wav, beats_json,
-                                lead_s=DEFAULT_LEAD_S, beat_gap_s=DEFAULT_BEAT_GAP_S):
+                                lead_s=DEFAULT_LEAD_S, beat_gap_s=DEFAULT_BEAT_GAP_S,
+                                turn_gap_s=0.22):
         part_wavs = []
         records = []
+        gaps = []
         cursor = float(lead_s)
         per_dur = max(2.0, float(duration) / max(1, len(scene.beats)))
         for idx, text in enumerate(scene.beats):
+            speaker = scene.beat_speaker(idx)
             part = work / f"{scene.id}_b{idx:02d}.wav"
             self._voice_engine.synthesize(
-                text, per_dur, part, speaker=scene.speaker,
+                text, per_dur, part, speaker=speaker,
                 voice_kind=scene.voice_kind, voice_sources=scene.voice_sources,
                 allow_preview_human=True)
             seg_dur = float(self.normalizer.probe(part)["duration_s"])
             records.append({
-                "index": idx, "text": text,
+                "index": idx, "speaker": speaker, "text": text,
                 "start_s": round(cursor, 4),
                 "end_s": round(cursor + seg_dur, 4),
                 "duration_s": round(seg_dur, 4)})
             part_wavs.append(part)
-            cursor += seg_dur + float(beat_gap_s)
-        self._concat_beat_wavs(part_wavs, out_wav, gap_s=beat_gap_s)
+            if idx < len(scene.beats) - 1:
+                next_speaker = scene.beat_speaker(idx + 1)
+                gap = float(turn_gap_s) if next_speaker != speaker else float(beat_gap_s)
+                gaps.append(gap)
+                cursor += seg_dur + gap
+            else:
+                cursor += seg_dur
+        self._concat_beat_wavs(part_wavs, out_wav, gap_s=beat_gap_s, gaps=gaps)
         with open(beats_json, "w", encoding="utf-8") as handle:
-            json.dump({"scene_id": scene.id, "lead_s": lead_s, "gap_s": beat_gap_s, "beats": records}, handle, indent=2)
+            json.dump({"scene_id": scene.id, "lead_s": lead_s, "gap_s": beat_gap_s, "turn_gap_s": turn_gap_s, "beats": records}, handle, indent=2)
         print(f"---> saved data: {beats_json}")
         speech_dur = float(self.normalizer.probe(out_wav)["duration_s"])
         return out_wav, speech_dur
 
-    def _concat_beat_wavs(self, part_wavs, out_wav, gap_s=0.20):
+    def _concat_beat_wavs(self, part_wavs, out_wav, gap_s=0.20, gaps=None):
         if len(part_wavs) == 1:
             shutil.copy2(part_wavs[0], out_wav)
             print(f"---> saved data: {out_wav}")
@@ -596,10 +605,11 @@ class MasterAssembler:
         labels = []
         for idx, part in enumerate(part_wavs):
             inputs.extend(["-i", str(part)])
-            if idx < len(part_wavs) - 1 and float(gap_s) > 0.0:
+            cur_gap = float(gaps[idx]) if (gaps is not None and idx < len(gaps)) else float(gap_s)
+            if idx < len(part_wavs) - 1 and cur_gap > 0.0:
                 filters.append(
                     f"[{idx}:a]aresample={AUDIO_RATE},aformat=channel_layouts=stereo,"
-                    f"apad=pad_dur={float(gap_s):.4f}[a{idx}]")
+                    f"apad=pad_dur={cur_gap:.4f}[a{idx}]")
             else:
                 filters.append(f"[{idx}:a]aresample={AUDIO_RATE},aformat=channel_layouts=stereo[a{idx}]")
             labels.append(f"[a{idx}]")

@@ -476,11 +476,11 @@ class CentralDiffScene(SciVidScene):
 
         # Beat 9: Right-side framed log-log error chart (slope 1 vs slope 2!)
         e_ax = Axes(
-            x_range=[-2.2, -0.6, 0.8], y_range=[-4.2, 0.2, 1.5],
+            x_range=[-2.2, -0.6, 0.8], y_range=[-4.2, 0.45, 1.5],
             x_length=3.6, y_length=3.4,
             axis_config={"stroke_width": 0.0, "include_numbers": False, "include_tip": False, "include_ticks": False})
         e_ax.move_to([4.15, 0.05, 0.0])
-        e_fr = _frame_axes(self, e_ax, (-2.2, -0.6), (-4.2, 0.2), stroke_width=2.0)
+        e_fr = _frame_axes(self, e_ax, (-2.2, -0.6), (-4.2, 0.45), stroke_width=2.0)
         hs = np.array([0.16, 0.08, 0.04, 0.02, 0.01])
         lx = np.log10(hs)
         ly_f = [math.log10(abs((_rod_temp(x_mid + h) - y_mid) / h - s_true)) for h in hs]
@@ -489,8 +489,8 @@ class CentralDiffScene(SciVidScene):
         line_c = e_ax.plot_line_graph(x_values=lx, y_values=ly_c, add_vertex_dots=False, line_color=self.accent(), stroke_width=4.0)
         ex_lab = self.make_math(r"\log h", color=self.ink()).next_to(e_fr, DOWN, buff=0.14)
         ey_lab = self.make_text("Error", color=self.ink()).next_to(e_fr, UP, buff=0.14)
-        s1_tag = self.make_math(r"\mathcal{O}(h)", color=self.accent_alt()).move_to(e_ax.c2p(-1.12, -1.18))
-        s2_tag = self.make_math(r"\mathcal{O}(h^2)", color=self.accent()).move_to(e_ax.c2p(-1.45, -3.28))
+        s1_tag = self.make_math(r"\mathcal{O}(h)", color=self.accent_alt()).move_to(e_ax.c2p(-1.58, -1.30))
+        s2_tag = self.make_math(r"\mathcal{O}(h^2)", color=self.accent()).move_to(e_ax.c2p(-1.28, -3.30))
         self.play_for_beat(9, FadeIn(e_fr), FadeIn(ex_lab), FadeIn(ey_lab), Create(line_f), Create(line_c), FadeIn(s1_tag), FadeIn(s2_tag), frac=1.00)
 
         # Beat 10: Bridge cleanly into Scene 05 (keep framed_ax, curve, and 3 points at h=0.15!)

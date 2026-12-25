@@ -115,3 +115,31 @@ def test_simplest_word_replacements_pass():
     issues = BeatLinter().lint(_manifest(scene))
     assert BeatLinter().passed(issues)
     assert all(item.level != "FAIL" for item in issues)
+
+
+def test_duo_conversation_beats_parse_and_roundtrip(tmp_path):
+    scene = SceneSpec(
+        id="s01_duo", kind="manim_2d", title="Team intro",
+        duration_s=20.0, speaker="host", voice_kind="cloned",
+        on_screen="Heat moves along a thin bar",
+        beats=(
+            {"speaker": "host", "text": "Imagine heating the middle of a thin metal bar."},
+            {"speaker": "co_author", "text": "Right away, heat flows out toward both cold ends."},
+        ),
+    )
+    assert scene.beats == (
+        "Imagine heating the middle of a thin metal bar.",
+        "Right away, heat flows out toward both cold ends.",
+    )
+    assert scene.beat_speakers == ("host", "co_author")
+    assert scene.beat_speaker(0) == "host"
+    assert scene.beat_speaker(1) == "co_author"
+    manifest = VideoManifest(
+        slug="duo_case", title="Duo case", mode="duo_conversation",
+        voice_mode="duo_conversation", theme="slate_3b1b", scenes=(scene,))
+    yaml_path = tmp_path / "video.yaml"
+    ManifestLoader(yaml_path).save(manifest)
+    reloaded = ManifestLoader(yaml_path).load()
+    assert reloaded.scenes[0].beats == scene.beats
+    assert reloaded.scenes[0].beat_speakers == ("host", "co_author")
+    assert BeatLinter().passed(BeatLinter().lint(reloaded))

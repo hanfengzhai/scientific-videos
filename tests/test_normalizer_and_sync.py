@@ -270,12 +270,18 @@ def test_sentence_beats_write_exact_timings_json(tmp_path):
 def test_scientific_tts_pronunciation_normalization():
     from scivid.voice import _pronounce_for_tts
 
-    spoken = "Backward Euler, Fourier, and Crank-Nicolson solve matrix A and u sub x x with step h for Cauchy."
+    spoken = (
+        "Backward Euler, Fourier, Crank-Nicolson, and Courant-Friedrichs-Lewy "
+        "solve PDEs with matrix A and u sub x x using 64-bit step h for Cauchy."
+    )
     out = _pronounce_for_tts(spoken)
-    assert "Oy-ler" in out
+    assert "Oiler" in out
     assert "Fourier" in out
     assert "Crank Nicholson" in out
-    assert "matrix Ay" in out
+    assert "Koo-rahnt Freed-riks Lay-vee" in out
+    assert "P D E's" in out
+    assert "matrix A" in out
+    assert "sixty-four-bit" in out
     assert "u sub double x" in out
     assert "aitch" in out
     assert "Co-shee" in out

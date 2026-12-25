@@ -198,18 +198,19 @@ class EdgeTtsVoice(VoiceBackend):
 
 
 _SCIENTIFIC_TTS_PRONUNCIATION = (
-    (r"\bEuler\b", "Oy-ler"),
+    (r"\bEuler\b", "Oiler"),
     (r"\bCrank-Nicolson\b", "Crank Nicholson"),
     (r"\bLax-Wendroff\b", "Lax Wendroff"),
+    (r"\bCourant-Friedrichs-Lewy\b", "Koo-rahnt Freed-riks Lay-vee"),
     (r"\bDirichlet\b", "Dee-rish-lay"),
     (r"\bNeumann\b", "Noy-mahn"),
     (r"\bCauchy\b", "Co-shee"),
     (r"\bFTCS\b", "F T C S"),
     (r"\bCFL\b", "C F L"),
-    (r"\bPDEs\b", "P D E s"),
+    (r"\bPDEs\b", "P D E's"),
     (r"\bPDE\b", "P D E"),
+    (r"\b64-bit\b", "sixty-four-bit"),
     (r"\bu sub x x\b", "u sub double x"),
-    (r"\bmatrix A\b(?![.,?!])", "matrix Ay"),
     (r"\bh\b", "aitch"),
 )
 
@@ -327,7 +328,8 @@ class F5TtsVoice(VoiceBackend):
     name = "f5_tts"
 
     def __init__(self, ref_audio=None, ref_text=None, speed=None, model_type=None,
-                 nfe_step=48, cfg_strength=2.4, remove_silence=False, device=None):
+                 nfe_step=48, cfg_strength=2.4, remove_silence=False, device=None,
+                 ref_map=None, speed_map=None):
         self.ref_audio = ref_audio or os.environ.get("SCIVID_VOICE_REF", "")
         self.ref_text = "" if ref_text is None else str(ref_text)
         raw_speed = os.environ.get("SCIVID_VOICE_SPEED", "0.88") if speed is None else speed
@@ -339,10 +341,24 @@ class F5TtsVoice(VoiceBackend):
         self.cfg_strength = float(cfg_strength)
         self.remove_silence = bool(remove_silence)
         self.device = device or os.environ.get("SCIVID_VOICE_DEVICE") or None
+        self.ref_map = dict(ref_map or {})
+        self.speed_map = {str(k): float(v) for k, v in (speed_map or {}).items()}
         self._engine = None
 
     def resolve_reference(self, speaker="host"):
-        key = f"SCIVID_VOICE_REF_{str(speaker).upper()}"
+        spk = str(speaker or "host")
+        if spk in self.ref_map:
+            entry = self.ref_map[spk]
+            if isinstance(entry, (tuple, list)):
+                audio_path = Path(entry[0])
+                text_override = str(entry[1]) if len(entry) > 1 else ""
+            else:
+                audio_path = Path(entry)
+                text_override = ""
+            if not audio_path.is_file():
+                raise ValueError(f"missing voice reference clip: {audio_path}")
+            return audio_path, _resolve_ref_text(audio_path, text_override)
+        key = f"SCIVID_VOICE_REF_{spk.upper()}"
         ref_path = os.environ.get(key, "") or self.ref_audio
         if not ref_path:
             raise ValueError(
@@ -350,7 +366,9 @@ class F5TtsVoice(VoiceBackend):
         audio_path = Path(ref_path)
         if not audio_path.is_file():
             raise ValueError(f"missing voice reference clip: {audio_path}")
-        text = _resolve_ref_text(audio_path, self.ref_text)
+        txt_key = f"SCIVID_VOICE_REF_TEXT_{spk.upper()}"
+        txt_override = os.environ.get(txt_key, "") or (self.ref_text if ref_path == self.ref_audio else "")
+        text = _resolve_ref_text(audio_path, txt_override)
         return audio_path, text
 
     def _get_engine(self):
@@ -373,12 +391,13 @@ class F5TtsVoice(VoiceBackend):
         tts_text = _pronounce_for_tts(spoken)
         engine = self._get_engine()
         raw_wav = out_wav.with_name(out_wav.stem + "_f5raw.wav")
+        spk_speed = self.speed_map.get(str(speaker or "host"), self.speed)
         engine.infer(
             ref_file=str(ref_audio),
             ref_text=ref_text,
             gen_text=tts_text,
             file_wave=str(raw_wav),
-            speed=self.speed,
+            speed=spk_speed,
             cfg_strength=self.cfg_strength,
             nfe_step=self.nfe_step,
             remove_silence=self.remove_silence)
@@ -444,7 +463,7 @@ def load_voice_backend(name, **kwargs):
     cls = table[name]
     clean = {k: v for k, v in kwargs.items() if v is not None and v != ""}
     if cls is F5TtsVoice:
-        allowed = {k: v for k, v in clean.items() if k in ("ref_audio", "ref_text", "speed", "model_type", "nfe_step", "cfg_strength", "remove_silence", "device")}
+        allowed = {k: v for k, v in clean.items() if k in ("ref_audio", "ref_text", "speed", "model_type", "nfe_step", "cfg_strength", "remove_silence", "device", "ref_map", "speed_map")}
         return cls(**allowed)
     if cls is PrebuiltVoice:
         allowed = {k: v for k, v in clean.items() if k in ("voice_dir",)}
