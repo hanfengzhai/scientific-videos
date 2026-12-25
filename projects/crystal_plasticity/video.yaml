@@ -1,0 +1,525 @@
+slug: crystal_plasticity
+title: How Crystal Plasticity Works
+youtube_title: How Crystal Plasticity Works (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to crystal plasticity, from atomic slip planes and multiplicative kinematics to Schmid law, viscoplastic flow, Voce and Kocks-Mecking hardening, BCC screw cores, twinning, cyclic backstress, Nye geometrically necessary dislocations, strain gradients, homogenization bounds, 3D polycrystal finite elements, FFT spectral solvers, and implicit exponential updates.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/crystal-plasticity/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_crystal_yield_3d
+    kind: manim_3d
+    title: Crystal orientation and atomic slip yield
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Atomic slip planes control when crystals yield
+    equation: '\tau^\alpha = \sigma \cos\phi \cos\lambda, \quad |\tau^\alpha| \ge g^\alpha'
+    manim_scene: scenes/cp_part1_kinematics_flow.py:CrystalYield3DScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring crystal plasticity, starting inside a three-dimensional face-centered cubic metal crystal pulled along a vertical load axis.
+      - speaker: co_author
+        text: Unlike uniform rubber or glass, a real metal block is built from ordered atomic planes that slide past one another along fixed crystal directions.
+      - speaker: host
+        text: Look at the glowing tilted plane cutting diagonally across our crystal cube, called a one-one-one close-packed slip plane in face-centered cubic metals.
+      - speaker: co_author
+        text: Pulling along unit axis u applies tensile stress sigma, which projects onto slip normal m at angle phi and slip direction s at angle lambda.
+      - speaker: host
+        text: That projection gives the resolved shear stress tau alpha equal to sigma times cosine phi times cosine lambda along slip system alpha.
+      - speaker: host
+        text: When the size of tau alpha reaches the slip threshold g alpha, atomic planes glide forward and shear the top half of the crystal permanently.
+      - speaker: co_author
+        text: Watch the upper block slide along direction s across that glowing plane, leaving a permanent sheared step without changing the crystal volume at all.
+      - speaker: host
+        text: Now rotate the crystal orientation relative to the exact same vertical pull and compare two loading directions inside the same cubic lattice.
+      - speaker: co_author
+        text: Pulling along a soft one-two-three direction aligns a slip plane near forty-five degrees, giving a large Schmid factor of zero point four seven.
+      - speaker: co_author
+        text: Pulling along a stiff one-one-one corner drops the top Schmid factor to zero point two seven, forcing over seventy percent higher stress to yield.
+      - speaker: host
+        text: Because every metal part holds thousands of differently rotated crystal grains, predicting how metals bend and harden starts from this exact plane-by-plane slip picture.
+      - speaker: co_author
+        text: To write down large three-dimensional crystal shape changes in exact math, let us split total deformation into plastic slip and elastic lattice stretch next.
+
+  - id: s02_multiplicative_split_3d
+    kind: manim_3d
+    title: Multiplicative split of elastic and plastic deformation
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Slip reshapes crystal while elastic stretch spins lattice
+    equation: '\mathbf{F} = \mathbf{F}^e \mathbf{F}^p, \quad \det\mathbf{F}^p = 1'
+    manim_scene: scenes/cp_part1_kinematics_flow.py:MultiplicativeSplit3DScene
+    beats:
+      - speaker: host
+        text: When a metal crystal bends far past tiny strains, simple strain addition breaks down because atomic slip and lattice rotation happen together in three dimensions.
+      - speaker: co_author
+        text: Lee and Asaro solved this problem by writing total deformation gradient F as elastic map F super e multiplying plastic slip map F super p.
+      - speaker: host
+        text: Start from the unstressed reference crystal B zero inside our three-dimensional cube, with crisp atomic grid lines lined up straight along crystal axes.
+      - speaker: host
+        text: First, apply plastic slip gradient F super p alone to shear the outer crystal shell into the intermediate shape B star by slip shear gamma.
+      - speaker: co_author
+        text: Look closely inside the sheared intermediate crystal B star. Dislocations glide right through the crystal while the internal atomic grid stays straight and unrotated.
+      - speaker: host
+        text: Because simple shear slides atomic rows parallel to each plane with zero gap opening, the determinant of F super p stays fixed at one.
+      - speaker: co_author
+        text: That exact determinant equal to one rule expresses constant plastic volume, meaning slip changes the outer shape while keeping crystal density untouched.
+      - speaker: co_author
+        text: Second, elastic map F super e stretches bonds, shifting volume determinant F super e to one point zero four six and spinning by theta e.
+      - speaker: host
+        text: Watch both the sheared outer boundary and the internal atomic grid stretch and tilt together as the crystal reaches its final deformed state B.
+      - speaker: co_author
+        text: Only F super e carries stress, giving strain E super e from one half of F super e transpose F super e minus identity tensor I.
+      - speaker: host
+        text: Spinning the crystal rotates every slip plane inside the laboratory frame, which explains how rolling or forging gradually builds preferred grain texture.
+      - speaker: co_author
+        text: Now that we see what F super p does geometrically, how do we write its time rate from individual sliding slip planes?
+
+  - id: s03_plastic_velocity_gradient
+    kind: manim_2d
+    title: Plastic velocity gradient across slip systems
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Slip rates sum into stretch and plastic spin
+    equation: '\mathbf{L}^p = \dot{\mathbf{F}}^p(\mathbf{F}^p)^{-1} = \sum_{\alpha} \dot{\gamma}^\alpha \, \mathbf{s}^\alpha \otimes \mathbf{m}^\alpha'
+    manim_scene: scenes/cp_part1_kinematics_flow.py:PlasticVelocityGradientScene
+    beats:
+      - speaker: host
+        text: To evolve plastic map F super p in time, we form plastic velocity gradient L super p equal to F p dot times F p inverse.
+      - speaker: co_author
+        text: Every active slip system alpha contributes shear rate gamma dot alpha times the outer product of unit slip direction s alpha and plane normal m alpha.
+      - speaker: host
+        text: Because slip direction s alpha lies right inside the plane perpendicular to normal m alpha, their dot product s alpha dot m alpha equals zero.
+      - speaker: co_author
+        text: That zero dot product gives Schmid tensor P alpha, defined as s alpha outer m alpha, zero trace, keeping plastic volume constant.
+      - speaker: host
+        text: Look at the circular patch on the left in single slip at angle phi, with coral arrows mapping plastic velocity L super p times x.
+      - speaker: host
+        text: Any velocity gradient splits right into two pieces, symmetric plastic stretching D super p on the middle right and antisymmetric plastic spin W super p below.
+      - speaker: co_author
+        text: Notice the nonzero off-diagonal spin entry W one two in single slip, meaning simple shear both stretches the circle into an ellipse and spins material lines.
+      - speaker: host
+        text: When sample grips force total rotation to stay zero, elastic lattice spin must cancel that plastic spin W super p, turning the crystal axes during tension.
+      - speaker: co_author
+        text: Now switch the left patch to symmetric double slip, where two mirror-tilted planes share equal shear rates across the same circular crystal element.
+      - speaker: host
+        text: Watch the plastic spin matrix W super p drop right to zero while symmetric stretching D super p stays active, giving pure spin-free elongation.
+      - speaker: co_author
+        text: With the kinematic sum L super p ready, our next task is to find which of the crystal slip systems actually turn on under stress.
+
+  - id: s04_schmid_law_slip_systems
+    kind: manim_2d
+    title: Schmid law and twelve FCC slip systems
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Resolved shear picks the active FCC slip planes
+    equation: '\tau^\alpha = \mathbf{M} : (\mathbf{s}^\alpha \otimes \mathbf{m}^\alpha), \quad \tau^\alpha_{\mathrm{uni}} = \sigma \cos\phi \cos\lambda'
+    manim_scene: scenes/cp_part1_kinematics_flow.py:SchmidLawSlipSystemsScene
+    beats:
+      - speaker: host
+        text: To pick active slip systems under general three-dimensional stress, we project Mandel stress M onto Schmid tensor P alpha equals s alpha outer m alpha.
+      - speaker: co_author
+        text: Here Mandel stress M equals F super e transpose F super e times second Piola-Kirchhoff stress S, which sits naturally in the unrotated intermediate lattice.
+      - speaker: host
+        text: Contracting M with s alpha outer m alpha extracts scalar resolved shear stress tau alpha driving dislocations forward or backward along slip system alpha.
+      - speaker: co_author
+        text: Under simple uniaxial tension sigma, that tensor contraction simplifies straight to sigma times cosine phi times cosine lambda, where m equals cosine phi cosine lambda.
+      - speaker: co_author
+        text: Look at the left chart plotting Schmid factor m against plane angle phi when load, plane normal, and slip direction lie in one common plane.
+      - speaker: host
+        text: At zero degrees the load is purely normal so shear is zero, and at ninety degrees it lies flat with zero force across the plane.
+      - speaker: co_author
+        text: Right at forty-five degrees both cosines reach one over root two, giving the highest possible Schmid factor of zero point five zero.
+      - speaker: host
+        text: Now move from one plane to a full face-centered cubic crystal like copper, aluminum, or nickel, which holds four different one-one-one octahedral planes.
+      - speaker: host
+        text: Each of those four planes carries three close-packed one-one-zero slip directions, giving twelve total slip systems listed on our right-hand chart.
+      - speaker: co_author
+        text: Under a soft one-two-three pull, one primary system clearly leads at zero point four six seven, so single slip starts easily at low applied stress.
+      - speaker: host
+        text: Under a high-symmetry one-one-one load, six slip systems tie at zero point two seven two, launching multiple planes together at much higher yield stress.
+      - speaker: co_author
+        text: Once resolved shear tau alpha hits resistance g alpha on tied planes, how fast does each system slide? That question takes us directly to flow kinetics.
+
+  - id: s05_viscoplastic_rate_laws
+    kind: manim_2d
+    title: Rate-independent corners and viscoplastic power laws
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Smooth power laws solve sharp yield vertex ambiguity
+    equation: '\dot{\gamma}^\alpha = \dot{\gamma}_0 \left|\frac{\tau^\alpha}{g^\alpha}\right|^{1/m} \operatorname{sgn}(\tau^\alpha)'
+    manim_scene: scenes/cp_part1_kinematics_flow.py:ViscoplasticRateLawsScene
+    beats:
+      - speaker: host
+        text: In classical rate-independent crystal plasticity by Hill and Rice, slip stays strictly zero until resolved shear size tau alpha equals critical resistance g alpha.
+      - speaker: co_author
+        text: Look at the left plane of normalized shears tau one over g and tau two over g, where that strict limit draws a sharp square.
+      - speaker: host
+        text: Along the flat right edge only system one slides, and along the flat top edge only system two slides, so the plastic flow direction is unique.
+      - speaker: host
+        text: At the sharp gold corner where both systems tie at one, the flow normal fans across an entire ninety-degree wedge of valid slip rate mixes.
+      - speaker: co_author
+        text: That corner tie creates Taylor slip ambiguity in 3D, where six or eight FCC planes yield together and solvers cannot pick one unique active set.
+      - speaker: host
+        text: Asaro and Needleman removed that corner tie by introducing the smooth viscoplastic power law shown at the bottom of the screen.
+      - speaker: co_author
+        text: Gamma dot zero sets reference rate when tau equals g, while rate sensitivity m sits from zero point zero one to zero point zero five.
+      - speaker: co_author
+        text: Watch the smooth green contour inside our left box round off the sharp corner and hug the square tighter as sensitivity m shrinks toward zero.
+      - speaker: host
+        text: Because the rounded surface has one smooth slope everywhere, even right near forty-five degrees, every slip system gets one unique nonzero shear rate gamma dot alpha.
+      - speaker: co_author
+        text: On the right chart, raising tau over g shoots slip rate up steeply for small m, mimicking a sharp limit while staying smooth for solvers.
+      - speaker: host
+        text: Thermal activation adds temperature dependence through Boltzmann energy barriers, and next we ask how slip resistance g alpha grows as the crystal deforms further.
+
+  - id: s06_phenomenological_hardening
+    kind: manim_2d
+    title: Phenomenological Voce, PAN, and latent hardening
+    duration_s: 80.0
+    speaker: co_author
+    voice_kind: cloned
+    on_screen: Slip raises resistance on active and crossing planes
+    equation: '\dot{g}^\alpha = \sum_{\beta} h_{\alpha\beta} |\dot{\gamma}^\beta|, \quad h_{\alpha\beta} = q_{\alpha\beta} h_0 \left|\frac{g_\infty - g^\beta}{g_\infty - g_0}\right|^a'
+    manim_scene: scenes/cp_part2_hardening_mechanisms.py:PhenomenologicalHardeningScene
+    beats:
+      - speaker: co_author
+        text: Anyone who has bent a copper wire back and forth knows that plastically deformed metal gets harder to bend further, a process called strain hardening.
+      - speaker: host
+        text: Phenomenological models grow resistance g alpha at rate g dot alpha equal to matrix h alpha beta times slip rate, summed over all systems beta.
+      - speaker: co_author
+        text: Here absolute shear rate gamma dot beta ensures both forward and backward gliding on system beta add obstacles and raise resistance on system alpha.
+      - speaker: host
+        text: In the Voce-Kalidindi law at the bottom, initial slope h zero sets early hardening while g infinity caps saturation strength with shape exponent a.
+      - speaker: co_author
+        text: On the left, linear hardening climbs forever, while Voce bends toward saturation M times g infinity, where Taylor factor M links slip to axial strain.
+      - speaker: co_author
+        text: The Peirce-Asaro-Needleman law uses sech squared of h zero times total shear Gamma divided by saturation g infinity minus initial resistance g zero.
+      - speaker: host
+        text: Both Voce and Peirce-Asaro-Needleman fit room-temperature metal curves nicely, with Voce offering extra freedom through exponent a to match curved saturation knees.
+      - speaker: co_author
+        text: Now look at interaction factor q alpha beta multiplying the hardening modulus, which compares self hardening on coplanar planes against latent hardening on crossing planes.
+      - speaker: host
+        text: For systems sharing the same slip plane, q equals one, while non-coplanar crossing systems usually use latent ratio q around one point four.
+      - speaker: co_author
+        text: On the right plot, latent resistance g two climbs faster than active g one, because dislocations on plane one cut across and jam plane two.
+      - speaker: host
+        text: Curve fits like Voce work fast for fixed conditions, but to predict temperature and rate effects physically we must track actual dislocation density next.
+
+  - id: s07_taylor_and_kocks_mecking
+    kind: manim_2d
+    title: Taylor forest stress and Kocks-Mecking density evolution
+    duration_s: 86.0
+    speaker: co_author
+    voice_kind: cloned
+    on_screen: Tangled dislocations multiply, block glide, and annihilate
+    equation: '\tau_c^\alpha = \alpha_{\mathrm{T}} \mu b \sqrt{\rho}, \quad \frac{d\rho}{d\gamma} = \frac{1}{b}\!\left(\frac{\sqrt{\rho}}{K} - 2 y_c \rho\right)'
+    manim_scene: scenes/cp_part2_hardening_mechanisms.py:TaylorKocksMeckingScene
+    beats:
+      - speaker: co_author
+        text: Why does slipping on one crystal plane make crossing planes harder? Because every slip event leaves behind tangled forest dislocations piercing the glide plane.
+      - speaker: host
+        text: Taylor showed that pushing a gliding dislocation past forest obstacles spaced by one over root rho needs passing stress tau c proportional to root rho.
+      - speaker: co_author
+        text: In the Taylor law below, mu is shear modulus, b is Burgers length, rho is dislocation density, and alpha T sits near zero point three five.
+      - speaker: co_author
+        text: In FCC crystals, different pairs of slip planes react differently, weighted by the six interaction classes a alpha beta shown on our right chart.
+      - speaker: host
+        text: Notice collinear junctions tower highest at zero point six two five, far stronger than glissile, self, coplanar, Lomer, or weak Hirth reactions.
+      - speaker: co_author
+        text: To evolve forest density rho with slip gamma, the Kocks-Mecking equation balances dislocation storage against dynamic recovery inside one simple differential law.
+      - speaker: host
+        text: Storage term root rho over K b, with storage constant K, traps new dislocations faster as mean free path shrinks like one over root rho.
+      - speaker: host
+        text: The second recovery term minus two y c times rho over b captures opposite-sign screw segments cross-slipping and canceling out inside critical annihilation distance y c.
+      - speaker: co_author
+        text: Look at our left copper curves at three hundred Kelvin. Stress sigma and log density climb through Stage two, then level off in Stage three.
+      - speaker: host
+        text: That saturation plateau happens right when storage equals annihilation, pinning steady-state density rho sat strictly at one over four K squared y c squared.
+      - speaker: co_author
+        text: Raise temperature to five hundred Kelvin in coral and thermal cross-slip widens annihilation distance y c, dropping both saturation density and flow stress automatically.
+      - speaker: host
+        text: So far our slip laws assumed stress projects symmetrically in tension and compression, which holds well in FCC metals but breaks sharply in BCC steels next.
+
+  - id: s08_bcc_non_schmid_plasticity
+    kind: manim_2d
+    title: BCC screw cores and non-Schmid plasticity
+    duration_s: 80.0
+    speaker: co_author
+    voice_kind: cloned
+    on_screen: Screw cores break tension and compression yield symmetry
+    equation: '\tau^*_\alpha = \tau^\alpha + a_1 \tau_{\mathrm{mr}}^\alpha + a_2 \tau_{\mathrm{ng}}^\alpha + a_3 \tau_{\mathrm{cb}}^\alpha'
+    manim_scene: scenes/cp_part2_hardening_mechanisms.py:BccNonSchmidScene
+    beats:
+      - speaker: co_author
+        text: Move from face-centered cubic copper to body-centered cubic iron, tungsten, or tantalum, and classical Schmid law suddenly misses big experimental yield differences.
+      - speaker: host
+        text: In BCC crystals, a half one-one-one screw dislocation spreads its atomic core across three intersecting one-one-zero planes, creating a tall three-dimensional lattice Peierls barrier.
+      - speaker: co_author
+        text: Moving that non-planar screw core needs double kinks over Peierls barrier tau P hat, making BCC yield strength super sensitive to temperature.
+      - speaker: host
+        text: Look at the right chart plotting yield stress tau Y against temperature ratio T over athermal temperature T sub a, resting on floor tau ath.
+      - speaker: host
+        text: Below athermal temperature T sub a, cooling the metal causes flow stress to shoot up several hundred megapascals as thermal kink nucleation slows down.
+      - speaker: co_author
+        text: Even more clearly, because the screw core has three-fold symmetry, shear stress components off the primary glide plane squeeze or widen the core before glide starts.
+      - speaker: host
+        text: Qin and Bassani wrote effective stress tau star alpha by adding three non-Schmid shear terms weighted by core weights a one, a two, and a three.
+      - speaker: co_author
+        text: Term tau mr projects shear onto the sixty-degree twinning plane, capturing twinning versus anti-twinning asymmetry, while tau ng and tau cb capture non-glide edge shears.
+      - speaker: co_author
+        text: Look at our left yield curve computed across orientations from zero-zero-one to zero-one-one across all twenty-four polarized BCC slip systems.
+      - speaker: host
+        text: Under pure Schmid law in dashed teal, tension and compression sit on top of each other, while non-Schmid core weights split compression clearly away from tension.
+      - speaker: co_author
+        text: Core polarity breaks tension-compression symmetry in BCC metals, and two more directional crystal mechanisms dominate advanced alloys next, mechanical twinning and cyclic backstress.
+
+  - id: s09_twinning_and_cyclic_backstress
+    kind: manim_2d
+    title: Mechanical twinning and cyclic kinematic backstress
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Twins refine grains while backstress shifts reverse yield
+    equation: '\dot{\chi}^\alpha = c\,\dot{\gamma}^\alpha - d\,\chi^\alpha |\dot{\gamma}^\alpha|, \quad \tau_{\mathrm{eff}}^\alpha = \tau^\alpha - \chi^\alpha'
+    manim_scene: scenes/cp_part2_hardening_mechanisms.py:TwinningCyclicBackstressScene
+    beats:
+      - speaker: host
+        text: In low stacking-fault alloys like TWIP steels and hexagonal magnesium, crystal lattices can shear permanently by flipping whole bands into mirror-image twins.
+      - speaker: co_author
+        text: Kalidindi builds L super p with slip tensor P alpha, fraction f tw, rate f dot beta, gamma tw, and twin tensor P tw beta.
+      - speaker: host
+        text: Unlike dislocation slip, which glides forward or backward equally well, twinning is strictly polar and activates only under positive forward resolved shear.
+      - speaker: co_author
+        text: In FCC TWIP steel, each twinned band shears by exact lattice ratio gamma tw equal to one over root two and slices grains thinner.
+      - speaker: host
+        text: Those twin walls shrink slip mean free path Lambda tw like thickness d tw times one minus f tw over f tw, called dynamic Hall-Petch hardening.
+      - speaker: host
+        text: Look at the left stress-strain curves from our numerical solver. Twin refinement keeps TWIP steel hardening strongly to high strain, far above slip-only steel.
+      - speaker: co_author
+        text: Now flip loading direction back and forth in cyclic fatigue, where dislocations pile up against grain walls and push back like compressed springs.
+      - speaker: host
+        text: Armstrong and Frederick modeled that internal push with backstress chi alpha evolving as modulus c gamma dot minus recovery d chi times absolute gamma dot.
+      - speaker: co_author
+        text: Replacing tau alpha with effective driving stress tau alpha minus chi alpha shifts the whole elastic yield window in the direction of prior loading.
+      - speaker: co_author
+        text: Look at our right cyclic hysteresis loop comparing kinematic backstress in coral against pure isotropic hardening in dashed teal under the same strain cycle.
+      - speaker: host
+        text: When loading reverses, stored backstress helps pull dislocations backward, causing much earlier reverse yielding known as the Bauschinger effect while saturating near c over d.
+      - speaker: co_author
+        text: Backstress models pile-ups phenomenologically at one point, so next let us bend a three-dimensional crystal to see how spatial strain gradients force real geometric dislocations.
+
+  - id: s10_nye_tensor_and_gnds_3d
+    kind: manim_3d
+    title: Nye tensor and geometrically necessary dislocations
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Crystal bending needs geometrically necessary edge dislocations
+    equation: '\boldsymbol{\Lambda} = -\bigl(\nabla \times (\mathbf{F}^p)^\top\bigr)^\top, \quad \rho_G = \frac{|\kappa|}{b}'
+    manim_scene: scenes/cp_part2_hardening_mechanisms.py:NyeTensorGnds3DScene
+    beats:
+      - speaker: host
+        text: Every crystal plasticity law we built so far is local, meaning stress at a point depends only on local strain and predicts zero specimen size effect.
+      - speaker: co_author
+        text: Real micro-bending and nanoindentation tests shatter that assumption, proving that micron-thin metal beams and tiny indents grow much stronger than large blocks of the same metal.
+      - speaker: host
+        text: Watch why inside our three-dimensional box, starting with a straight single-crystal bar whose vertical atomic lattice planes sit evenly spaced from left to right.
+      - speaker: host
+        text: Now bend that crystal plastically into a smooth arch with bend kappa, stretching the upper surface longer while compressing the lower surface shorter.
+      - speaker: co_author
+        text: Look at the atomic planes fanning across the bent arch. Keeping atomic spacing constant forces extra half-planes to end partway down from the top.
+      - speaker: host
+        text: Each extra half-plane ending inside the bent bar is a real edge dislocation line running across the crystal width, glowing here in bright coral and gold.
+      - speaker: co_author
+        text: These extra lines are called geometrically necessary dislocations, or GNDs, because geometry itself forces them to form simply to fit the lattice bend without cracks.
+      - speaker: co_author
+        text: Nye proved net GND density equals minus the transposed curl of F super p transpose, linking plastic gradients straight to Nye tensor Lambda.
+      - speaker: host
+        text: For pure bending of bend kappa with Burgers length b, that curl simplifies to scalar GND density rho G equal to absolute kappa over b.
+      - speaker: co_author
+        text: Notice that because the divergence of any curl equals zero, divergence of Nye tensor Lambda equals zero, meaning dislocation lines can never end inside bulk crystal.
+      - speaker: host
+        text: Rotating our bent crystal shows how sharper bending packs more GNDs per unit area, adding directly onto statistically stored dislocations rho S in Taylor hardening.
+      - speaker: co_author
+        text: Tracking every slip gradient in full crystal finite elements is costly, so next let us see how MSG plasticity bridges GNDs into one continuum length scale.
+
+  - id: s11_msg_continuum_bridge
+    kind: manim_2d
+    title: Mechanism-based strain gradient continuum bridge
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: One material length scale predicts smaller is stronger
+    equation: '\sigma_e = \sigma_Y \sqrt{f^2(\varepsilon^p) + \ell\,\eta^p}, \quad \ell = 18\alpha_{\mathrm{T}}^2\!\left(\frac{\mu}{\sigma_Y}\right)^2 b'
+    manim_scene: scenes/cp_part3_gradients_solvers.py:MsgContinuumBridgeScene
+    beats:
+      - speaker: host
+        text: Gao and Huang bridged discrete dislocation mechanics straight into continuum engineering through Mechanism-based Strain Gradient plasticity, or MSG.
+      - speaker: co_author
+        text: Their key step combines statistically stored density rho S from uniform strain with geometrically necessary density rho G from effective plastic strain gradient eta super p.
+      - speaker: host
+        text: Putting total density rho T equal to rho S plus rho G into Taylor passing stress gives the continuum flow law shown at the bottom.
+      - speaker: co_author
+        text: Here sigma Y is uniaxial yield stress, f of plastic strain eps super p is standard hardening, and eta super p is plastic strain gradient.
+      - speaker: co_author
+        text: Intrinsic material length ell multiplies eta super p, built from shear modulus mu, yield stress sigma Y, Taylor constant alpha T, and Burgers length b.
+      - speaker: host
+        text: Notice the factor eighteen comes directly from Nye factor r bar near one point nine times Taylor factor M squared near nine point four.
+      - speaker: co_author
+        text: Plugging in standard metal constants places intrinsic length ell naturally between one and ten microns, with zero free fitting knobs needed.
+      - speaker: host
+        text: Look at our left size-effect curve plotting normalized flow stress sigma e over sigma Y against specimen thickness or indent depth H divided by ell.
+      - speaker: co_author
+        text: When part size H is much larger than ell, gradient term ell times eta super p fades away and the curve flattens right onto classical plasticity.
+      - speaker: host
+        text: Once feature size H shrinks near or below ell, gradient eta scales like one over H and flow strength climbs steeply as smaller gets stronger.
+      - speaker: co_author
+        text: Now that we have complete single-crystal and gradient constitutive laws, how do we scale up to a full polycrystal containing thousands of grains?
+
+  - id: s12_mean_field_homogenization
+    kind: manim_2d
+    title: Mean-field Taylor, Sachs, and VPSC homogenization
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Taylor and Sachs bound self-consistent polycrystal response
+    equation: '\dot{\boldsymbol{\varepsilon}}_g - \bar{\dot{\boldsymbol{\varepsilon}}} = -\tilde{\mathbf{M}} : (\boldsymbol{\sigma}_g - \bar{\boldsymbol{\sigma}})'
+    manim_scene: scenes/cp_part3_gradients_solvers.py:MeanFieldHomogenizationScene
+    beats:
+      - speaker: host
+        text: Real engineering metals are polycrystals packed with thousands of differently oriented grains, and averaging single-crystal laws across grains is called homogenization.
+      - speaker: co_author
+        text: The two classic bounding models make opposite simplifying guesses about how stress and strain distribute among neighboring grains under macroscopic load.
+      - speaker: host
+        text: Sachs assumed every grain feels the exact same macroscopic stress sigma bar, so each grain yields freely on its single softest slip plane first.
+      - speaker: host
+        text: That iso-stress guess satisfies stress balance across walls, giving a lower bound with FCC factor near two point two four, though grains open fake gaps.
+      - speaker: co_author
+        text: Taylor made the opposite iso-strain guess, forcing every grain to follow the exact same macroscopic velocity gradient L bar so neighboring grains stay glued together.
+      - speaker: host
+        text: Holding any five-component volume-preserving shape change forces each grain to turn on five slip systems together, giving an upper bound near three point zero six.
+      - speaker: co_author
+        text: Look at our left stress-strain plot simulated across forty-eight random three-dimensional FCC grains, with Taylor sitting high in coral and Sachs sitting low in teal.
+      - speaker: co_author
+        text: Notice the wide gap between upper and lower bounds, which gets even wider in strongly anisotropic hexagonal metals like magnesium or titanium.
+      - speaker: host
+        text: Viscoplastic self-consistent homogenization, or VPSC, bridges those bounds by embedding each grain as an Eshelby ellipsoidal inclusion inside the average polycrystal medium.
+      - speaker: co_author
+        text: Interaction tensor M tilde links each grain strain-rate deviation to its stress deviation from sigma bar, placing the green VPSC curve right between Sachs and Taylor.
+      - speaker: host
+        text: Mean-field VPSC predicts macroscopic stress and texture in seconds, but when we need grain-boundary hotspots and real 3D part geometry we turn to full-field CPFEM next.
+
+  - id: s13_full_field_cpfem_rve_3d
+    kind: manim_3d
+    title: Full-field 3D crystal plasticity finite elements
+    duration_s: 88.0
+    speaker: co_author
+    voice_kind: cloned
+    on_screen: Full-field 3D polycrystals resolve grain-boundary stress hotspots
+    equation: '\int_{\Omega_0} \mathbf{P} : \nabla_0 \delta\mathbf{u}\,\mathrm{d}V_0 = \int_{\partial\Omega_t} \bar{\mathbf{t}} \cdot \delta\mathbf{u}\,\mathrm{d}S_0'
+    manim_scene: scenes/cp_part3_gradients_solvers.py:FullFieldCpfemRve3DScene
+    beats:
+      - speaker: co_author
+        text: Mean-field models treat every grain as surrounded by an average blur, so they miss local stress peaks where hard and soft grains touch head-on.
+      - speaker: host
+        text: Crystal Plasticity Finite Element Method, or CPFEM, solves mechanical balance directly on a three-dimensional mesh resolving every single grain shape and boundary.
+      - speaker: co_author
+        text: Look inside our three-dimensional cube at a genuine multi-grain Representative Volume Element, or RVE, split here into fourteen randomly oriented FCC crystal grains.
+      - speaker: host
+        text: Each different color block stands for a crystal grain carrying its own three-dimensional lattice orientation, twelve FCC slip systems, and anisotropic elastic stiffness.
+      - speaker: co_author
+        text: Below stands the total-Lagrangian weak form over reference volume Omega zero, balancing internal virtual work against surface traction t bar on boundary partial Omega t.
+      - speaker: co_author
+        text: Here P is first Piola-Kirchhoff stress, nabla zero delta u is virtual displacement gradient, dV zero is reference volume, and dS zero is surface area.
+      - speaker: host
+        text: Now pull the top and bottom faces of our 3D polycrystal RVE in tension and compute grain-by-grain von Mises stress across every voxel block.
+      - speaker: co_author
+        text: Watch the color map shift from grain IDs to von Mises stress, lighting up gold and coral hotspots along grain walls with big orientation mismatch.
+      - speaker: host
+        text: Soft grains with high Schmid factors yield early and shed extra load straight onto neighboring stiff grains, creating local stress spikes far above the macro average.
+      - speaker: host
+        text: Rotating our 3D polycrystal shows why fatigue cracks and voids start right at these hidden grain-boundary hotspots, something mean-field averages can never pinpoint.
+      - speaker: co_author
+        text: Full finite elements handle any curved engineering parts and free surfaces, while assembling giant sparse stiffness matrices makes dense 3D voxel blocks expensive.
+      - speaker: host
+        text: For periodic 3D grain cubes, spectral Fast Fourier Transform solvers cut that cost sharply, and every solver also needs a rock-solid local stress update next.
+
+  - id: s14_fft_spectral_and_implicit_update
+    kind: manim_2d
+    title: FFT spectral solvers and implicit exponential updates
+    duration_s: 86.0
+    speaker: co_author
+    voice_kind: cloned
+    on_screen: FFT solves periodic grains and exponentials lock volume
+    equation: '\mathbf{F}(\mathbf{x}) = \bar{\mathbf{F}} - \boldsymbol{\Gamma}^0 * \bigl(\mathbf{P}(\mathbf{F}) - \mathbb{C}^0 : \mathbf{F}\bigr)'
+    manim_scene: scenes/cp_part3_gradients_solvers.py:FftSpectralImplicitScene
+    beats:
+      - speaker: co_author
+        text: When simulating a periodic three-dimensional grain cube on a regular voxel grid, Moulinec and Suquet replaced finite-element matrix assembly with the Lippmann-Schwinger integral equation.
+      - speaker: host
+        text: Below, local gradient F of x equals average F bar minus periodic Green operator Gamma zero convolved with stress polarization P minus C zero times F.
+      - speaker: co_author
+        text: Here C zero is a uniform elastic reference stiffness, and because spatial convolution becomes simple pointwise multiplication in frequency space, Fast Fourier Transforms evaluate it directly.
+      - speaker: host
+        text: Look at our left log-log chart comparing scaling across 3D voxel grids from sixteen cubed up to one hundred twenty-eight cubed.
+      - speaker: host
+        text: Spectral FFT scales like M log M with zero giant matrix stored in memory, powering fast polycrystal tools like DAMASK across millions of voxels.
+      - speaker: co_author
+        text: Whether you run CPFEM or spectral FFT globally, every single integration point or voxel must integrate the stiff viscoplastic slip equations stably at each step.
+      - speaker: host
+        text: Explicit forward Euler updates blow up when rate sensitivity m is small and drift away from constant plastic volume determinant F super p equal to one.
+      - speaker: co_author
+        text: Kalidindi, Bronkhorst, and Anand fixed both traps with implicit exponential map F p next equal to exponential of delta t L p next times F p.
+      - speaker: host
+        text: Because every Schmid tensor P alpha has zero trace, the matrix exponential locks determinant of F super p at one to machine precision forever.
+      - speaker: co_author
+        text: Look at our right chart from our real implicit Newton solver. Stress residual drops from ten to minus one down to ten to minus fourteen fast.
+      - speaker: host
+        text: Alongside that fast Newton convergence, volume error stays flat at machine zero while plain Euler drift climbs steadily step after step.
+      - speaker: co_author
+        text: With kinematics, hardening, gradients, and solvers all connected, let us step back and organize everything into a practical model-selection guide.
+
+  - id: s15_cp_selector_and_recap
+    kind: manim_2d
+    title: Crystal plasticity model selector and recap
+    duration_s: 68.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Pick slip physics, hardening, scale, and solver
+    equation: ""
+    manim_scene: scenes/cp_part3_gradients_solvers.py:CpSelectorRecapScene
+    beats:
+      - speaker: host
+        text: Whenever a new metal mechanics problem lands on your desk, walk through four clear modeling choices before launching a single simulation.
+      - speaker: co_author
+        text: First, match crystal slip physics to the lattice, picking twelve FCC systems, non-Schmid BCC screw cores, or polar twinning for low stacking-fault and hexagonal alloys.
+      - speaker: host
+        text: Second, choose hardening complexity, using fast Voce or PAN curves for steady loads, Kocks-Mecking density for temperature shifts, and kinematic backstress for cyclic fatigue.
+      - speaker: co_author
+        text: Third, compare grain or part size D against length ell, staying local when D is far above ell and adding Nye GNDs or MSG near microns.
+      - speaker: co_author
+        text: Fourth, match your solver to geometry, picking VPSC for fast texture sweeps, spectral FFT for periodic 3D RVEs, and CPFEM for parts with free surfaces.
+      - speaker: host
+        text: Stepping back across our four-part journey, we started from single-crystal yield, multiplicative split F equals F e F p, Schmid tensors, and smooth viscoplastic flow.
+      - speaker: co_author
+        text: Next, we moved from Voce and latent hardening into physical Taylor forest stress, Kocks-Mecking density evolution, BCC non-Schmid cores, polar twinning, and cyclic Bauschinger loops.
+      - speaker: host
+        text: We then bent 3D crystals to show Nye dislocations, built MSG length scale ell, and scaled up with VPSC, 3D CPFEM, FFT, and exponential maps.
+      - speaker: co_author
+        text: Every hands-on crystal plasticity lab across the twenty-one-slide studio and all open-source simulation code behind this video are linked right in the description below.
+      - speaker: host
+        text: Thanks for exploring crystal plasticity with us, and we will see you in the next computational mechanics visual guide.

@@ -1,0 +1,525 @@
+slug: basic_elasticity
+title: How Basic Elasticity Theory Works
+youtube_title: How Basic Elasticity Theory Works (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to basic elasticity theory, from loaded structures, displacement fields, normal and shear strain, rigid spin, and strain compatibility to Cauchy traction, stress symmetry, Mohr's circle, force equilibrium, Hooke's law, strain energy, plane stress and plane strain, Airy potentials, Euler-Bernoulli bending, and Kirsch hole peaks.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/basic-elasticity/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_why_structures_hold_3d
+    kind: manim_3d
+    title: Why structures hold load
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Safe structures keep stress and deflection below limits
+    equation: '\sigma_{\mathrm{vM}}(\mathbf{x}) \le \frac{\sigma_Y}{\mathrm{FS}}, \quad |w_{\max}| \le w_{\mathrm{allow}}'
+    manim_scene: scenes/el_part1_kinematics_strain.py:WhyStructuresHold3DScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring basic elasticity theory, starting with a three-dimensional elastic beam clamped inside a reference cube.
+      - speaker: co_author
+        text: When a heavy downward load P pushes on the free end, the solid bar bends and stretches to carry that weight safely.
+      - speaker: host
+        text: Inside the bar, atomic bonds pull back, lighting up warm coral bands where internal tension and compression reach their highest peaks near the wall.
+      - speaker: co_author
+        text: Every structural engineer asks two basic questions at once. Will this part bend too far, and could any hotspot start permanent bending?
+      - speaker: host
+        text: We track that bending with peak deflection w sub max, keeping its size below the allowed service limit w sub allow.
+      - speaker: host
+        text: At every point x inside the solid, we also track von Mises stress sigma sub v M, a single score for distortion at that point.
+      - speaker: co_author
+        text: Permanent plastic yielding starts once sigma sub v M reaches the yield strength sigma sub Y of the metal or polymer.
+      - speaker: host
+        text: Dividing yield strength sigma sub Y by the highest stress gives the factor of safety F S, telling us how much margin remains.
+      - speaker: co_author
+        text: Notice the bright coral hotspot hugging the clamped left root while the middle neutral line stays cool blue with near zero stress.
+      - speaker: co_author
+        text: Even a small safety drop turns an elastic part into a yielded part, so we need a reliable way to predict stress everywhere.
+      - speaker: host
+        text: Basic elasticity answers both questions by linking three core ideas, shape change called strain, internal force balance, and material stiffness.
+      - speaker: co_author
+        text: We begin with the first pillar on motion and shape change, tracking how every single point inside a solid moves under load.
+
+  - id: s02_displacement_field
+    kind: manim_2d
+    title: Displacement field
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Displacement maps every reference point to deformed space
+    equation: '\mathbf{x}(\mathbf{X}) = \mathbf{X} + \mathbf{u}(\mathbf{X})'
+    manim_scene: scenes/el_part1_kinematics_strain.py:DisplacementFieldScene
+    beats:
+      - speaker: host
+        text: Start with a flat solid grid resting quietly before any force arrives, where every material point sits at reference position capital X.
+      - speaker: co_author
+        text: Once load pulls on the body, that same material point moves to a new deformed position small x shown by the bright dot.
+      - speaker: host
+        text: The coral arrow connecting reference position capital X to deformed position small x is the displacement vector u of capital X.
+      - speaker: host
+        text: Writing small x equal to capital X plus u of capital X tracks the entire moving solid as one smooth vector field.
+      - speaker: co_author
+        text: Look at what happens if every single point receives the exact same arrow u, shifting the whole teal grid sideways as one block.
+      - speaker: host
+        text: Under a uniform shift, distances between neighboring points never change at all, so the material feels zero stretch and zero internal stress.
+      - speaker: co_author
+        text: Real deformation appears only when displacement u varies from place to place, stretching the grid in tension or tilting it in shear.
+      - speaker: host
+        text: To measure how fast u changes nearby, we take its spatial derivatives to form the displacement gradient nabla u.
+      - speaker: co_author
+        text: Adding identity tensor I to nabla u gives deformation gradient F, mapping each tiny reference segment d capital X into d small x.
+      - speaker: host
+        text: For small deformations where gradient nabla u stays tiny compared to one, derivatives in reference and deformed coordinates match to first order.
+      - speaker: co_author
+        text: Next, let us pull apart those spatial derivatives of u into exact edge stretches and corner angle tilts called normal and shear strain.
+
+  - id: s03_normal_shear_strain
+    kind: manim_2d
+    title: Normal and shear strain
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Normal strain stretches edges while shear tilts corners
+    equation: '\varepsilon_{xx} = \frac{\partial u_x}{\partial x}, \quad \varepsilon_{yy} = \frac{\partial u_y}{\partial y}, \quad \gamma_{xy} = \frac{\partial u_x}{\partial y} + \frac{\partial u_y}{\partial x}'
+    manim_scene: scenes/el_part1_kinematics_strain.py:NormalShearStrainScene
+    beats:
+      - speaker: host
+        text: Zoom in on one tiny dashed unit square sitting at the origin, with displacement components u sub x and u sub y along x and y.
+      - speaker: co_author
+        text: When motion u sub x grows along x, the horizontal edge lengthens by normal strain epsilon x x, the x-slope of u sub x.
+      - speaker: co_author
+        text: In the exact same way, normal strain epsilon sub y y equals the y-slope of u sub y, recording vertical edge stretch or thinning.
+      - speaker: host
+        text: Both epsilon sub x x and epsilon sub y y are pure dimensionless ratios equal to length change divided by starting length.
+      - speaker: co_author
+        text: Now tilt both edges inward like a diamond so the ninety-degree right corner closes up by a small yellow angle change.
+      - speaker: host
+        text: Adding the vertical edge tilt and horizontal edge tilt from cross derivatives of u sub x and u sub y gives shear gamma x y.
+      - speaker: host
+        text: That total right-angle decrease gamma sub x y in radians equals twice the symmetric tensor shear entry epsilon sub x y.
+      - speaker: co_author
+        text: Watch the red diagonal across the unit square grow longer as positive normal stretch and positive shear tilt combine together.
+      - speaker: host
+        text: Summing epsilon x x, y y, and z z gives volumetric strain epsilon v, the fractional volume change delta V over starting volume V zero.
+      - speaker: co_author
+        text: Wait a second, can a displacement gradient nabla u be nonzero even when a square keeps its exact edge lengths and ninety-degree corners?
+      - speaker: host
+        text: Yes, spinning a square rigidly changes u across space with zero stretching, so next we split strain apart from rigid rotation.
+
+  - id: s04_strain_vs_rotation
+    kind: manim_2d
+    title: Strain versus rigid rotation
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Displacement gradients split into symmetric strain and spin
+    equation: '\nabla \mathbf{u} = \frac{1}{2}(\nabla \mathbf{u} + \nabla \mathbf{u}^T) + \frac{1}{2}(\nabla \mathbf{u} - \nabla \mathbf{u}^T) = \boldsymbol{\varepsilon} + \boldsymbol{\omega}'
+    manim_scene: scenes/el_part1_kinematics_strain.py:StrainVsRotationScene
+    beats:
+      - speaker: co_author
+        text: Take any small displacement gradient matrix nabla u and add its transpose to itself, dividing by two to get symmetric strain tensor epsilon.
+      - speaker: host
+        text: Now take the difference of nabla u and its transpose, dividing by two to get skew-symmetric rotation tensor omega with zeros on its diagonal.
+      - speaker: co_author
+        text: Adding those two halves back together always recovers nabla u with zero leftover piece, splitting every tiny motion into shape change plus rigid spin.
+      - speaker: co_author
+        text: Look at our three panels for pure rigid rotation, where nabla u carries minus theta sub z and plus theta sub z off the diagonal.
+      - speaker: host
+        text: Here theta sub z is the small counterclockwise turn angle about the z axis, spinning the left square smoothly without stretching any side.
+      - speaker: co_author
+        text: Because the off-diagonal terms carry opposite signs, adding nabla u to its transpose cancels them to zero, leaving symmetric strain tensor epsilon completely zero.
+      - speaker: host
+        text: That zero strain explains a key physical fact. Turning a solid block rigidly stores zero elastic energy and creates zero internal stress.
+      - speaker: host
+        text: Now switch to simple shear, where horizontal motion u sub x equals gamma times y slides the top edge right and the bottom edge left.
+      - speaker: co_author
+        text: Look at how simple shear splits right down the middle, giving half symmetric pure shear distortion epsilon sub x y equal to gamma over two.
+      - speaker: host
+        text: The other half sits in spin tensor omega as a clockwise rigid turn theta sub z equal to minus gamma over two.
+      - speaker: co_author
+        text: Knowing how displacement creates strain raises the reverse puzzle. Can we invent any three strain functions and still glue the solid back together?
+
+  - id: s05_strain_compatibility
+    kind: manim_2d
+    title: Strain compatibility
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Compatible strain fields assemble without gaps or overlaps
+    equation: '\frac{\partial^2 \varepsilon_{xx}}{\partial y^2} + \frac{\partial^2 \varepsilon_{yy}}{\partial x^2} = 2\frac{\partial^2 \varepsilon_{xy}}{\partial x\,\partial y}'
+    manim_scene: scenes/el_part1_kinematics_strain.py:StrainCompatibilityScene
+    beats:
+      - speaker: host
+        text: Count the functions in two dimensions. We have three strain fields, epsilon sub x x, epsilon sub y y, and shear epsilon sub x y.
+      - speaker: co_author
+        text: All three strain fields come from just two underlying displacement functions u sub x and u sub y over coordinates x and y.
+      - speaker: host
+        text: Because three functions depend on only two displacements, you cannot pick those three strain fields freely and expect deformed pieces to fit together.
+      - speaker: co_author
+        text: Look at the left teal grid curving smoothly in pure bending, where every stretched and compressed square shares exact matching edges with its neighbors.
+      - speaker: co_author
+        text: Now look at the right red grid where we pick quadratic stretch epsilon x x equal to alpha y squared with zero shear.
+      - speaker: host
+        text: When outer rows stretch or shrink more than the middle row can match, neighboring squares crash straight into each other or torn voids open up.
+      - speaker: co_author
+        text: How do we test whether a strain field fits without tears? We cross-differentiate the strain equations to remove u sub x and u sub y.
+      - speaker: host
+        text: That gives Saint-Venant compatibility, matching second y-derivative of epsilon x x plus second x-derivative of epsilon y y to twice the mixed shear derivative.
+      - speaker: co_author
+        text: We group the difference into incompatibility residual eta, which equals zero everywhere on the left bending patch and equals nonzero two alpha on the right patch.
+      - speaker: host
+        text: On any solid without holes, eta equal to zero guarantees a smooth single-valued displacement field u linking every square with zero gaps.
+      - speaker: co_author
+        text: That finishes our first pillar on kinematics and strain, so next we cut right inside a loaded three-dimensional solid to uncover internal stress.
+
+  - id: s06_cauchy_traction_3d
+    kind: manim_3d
+    title: Cauchy traction vector
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Stress tensor maps every cut normal to traction
+    equation: '\mathbf{t}(\mathbf{n}) = \boldsymbol{\sigma}\mathbf{n}, \quad \sigma_n = \mathbf{n}\cdot\mathbf{t}, \quad \tau_n = \|\mathbf{t} - \sigma_n\mathbf{n}\|'
+    manim_scene: scenes/el_part2_stress_balance.py:CauchyTraction3DScene
+    beats:
+      - speaker: host
+        text: Step inside a three-dimensional cube and picture making an imaginary tilted cut right through a loaded solid to expose the internal forces.
+      - speaker: co_author
+        text: Holding the remaining corner in balance forms a tiny three-dimensional Cauchy tetrahedron with three axis-aligned back faces and one tilted front face.
+      - speaker: host
+        text: The white arrow pointing perpendicular out from that tilted face is unit normal vector n, fixing the exact direction of our imaginary cut.
+      - speaker: host
+        text: Acting across that cut is the coral arrow t of n, the traction vector measuring internal force per unit area held by the removed half.
+      - speaker: co_author
+        text: Tilt the cut plane to a different angle, and the traction arrow t swings in both size and direction even at the exact same material point.
+      - speaker: host
+        text: Balancing forces across all four faces of the shrinking tetrahedron proves Cauchy's theorem, that traction t of n is a linear function of normal n.
+      - speaker: co_author
+        text: That linear map is the three-by-three Cauchy stress tensor sigma, holding nine entries where sigma sub i j acts in direction i on face j.
+      - speaker: co_author
+        text: Once you know stress tensor sigma at a point, multiplying sigma times normal n immediately predicts traction t on any cut plane in space.
+      - speaker: host
+        text: Taking the dot product of traction t with unit normal n pulls out normal stress sigma sub n, measuring pure perpendicular pull or push.
+      - speaker: co_author
+        text: Taking that normal part away from t leaves the yellow tangential arrow sliding along the cut, whose length is shear stress tau sub n.
+      - speaker: host
+        text: Rotating our cube shows how total traction t, normal pull sigma sub n, and sliding shear tau sub n form one clear right triangle.
+      - speaker: co_author
+        text: Cauchy's tensor starts with nine components in three dimensions, and in the next scene a simple torque check cuts those nine down to six.
+
+  - id: s07_stress_symmetry
+    kind: manim_2d
+    title: Stress tensor symmetry
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Moment balance forces matching shear stresses on faces
+    equation: '\sum M_z = (\sigma_{yx} - \sigma_{xy})\,dx\,dy\,dz = 0 \implies \boldsymbol{\sigma} = \boldsymbol{\sigma}^T'
+    manim_scene: scenes/el_part2_stress_balance.py:StressSymmetryScene
+    beats:
+      - speaker: host
+        text: Look closely at a tiny flat material square with side lengths d x, d y, and thickness d z sitting inside our loaded solid.
+      - speaker: co_author
+        text: On the left and right vertical faces, coral shear stress sigma sub y x pushes upward on the right and downward on the left.
+      - speaker: host
+        text: Those two coral shear arrows form a counterclockwise twisting couple with lever arm dx and face force sigma y x times dy dz.
+      - speaker: co_author
+        text: Meanwhile on the top and bottom horizontal faces, blue shear stress sigma sub x y pushes right on top and left on bottom, twisting clockwise.
+      - speaker: host
+        text: Summing total torque M sub z about the z axis gives sigma y x minus sigma x y times tiny block volume dx dy dz.
+      - speaker: host
+        text: What happens if those two shear stresses fail to match, leaving a nonzero gap sigma sub y x minus sigma sub x y?
+      - speaker: co_author
+        text: Rotational inertia I sub z equals density rho times volume times dx squared plus dy squared over twelve, shrinking faster than volume.
+      - speaker: host
+        text: Dividing torque by inertia shows angular spin acceleration alpha sub z grows like stress mismatch divided by rho times d x squared.
+      - speaker: co_author
+        text: Look at the right log curve shooting straight up as block width d x shrinks toward zero, spinning an unbalanced tiny cube infinitely fast.
+      - speaker: host
+        text: Because real solids never spin infinitely fast, shear sigma y x must match sigma x y, proving stress tensor sigma equals sigma transpose.
+      - speaker: co_author
+        text: Symmetry cuts nine 3D stress entries to six, and it guarantees perpendicular shear-free principal axes that we locate next with Mohr's circle.
+
+  - id: s08_principal_stress_mohr
+    kind: manim_2d
+    title: Principal stress and Mohr's circle
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Rotating the element shows shear-free principal stresses
+    equation: '\sigma_{1,2} = \frac{\sigma_{xx} + \sigma_{yy}}{2} \pm \sqrt{\left(\frac{\sigma_{xx} - \sigma_{yy}}{2}\right)^2 + \tau_{xy}^2}'
+    manim_scene: scenes/el_part2_stress_balance.py:PrincipalStressMohrScene
+    beats:
+      - speaker: host
+        text: Start with a two-dimensional stress state on the right element carrying normal pulls sigma x x, sigma y y, and shear tau x y.
+      - speaker: co_author
+        text: If we rotate our coordinate axes counterclockwise by angle theta, the physical stress inside the solid stays fixed while its x-prime and y-prime numbers change.
+      - speaker: co_author
+        text: Writing those rotated face stresses sigma sub x prime and tau sub x prime y prime brings out cosine two theta and sine two theta terms.
+      - speaker: host
+        text: Notice that squaring and adding those two formulas traces an exact circle in the sigma-tau plane on the left, known as Mohr's circle.
+      - speaker: co_author
+        text: Its center sits on the horizontal normal axis at average stress sigma sub average equal to half of sigma x x plus sigma y y.
+      - speaker: host
+        text: Its radius R equals the square root of half the normal stress difference squared plus shear tau sub x y squared.
+      - speaker: host
+        text: Watch both sides move together. Turning the stress square by angle theta swings the gold diameter by twice that angle, two theta.
+      - speaker: co_author
+        text: Keep turning until the diameter lies flat on the horizontal sigma axis at principal angle theta sub p, set by tangent two theta sub p.
+      - speaker: host
+        text: On that special flat alignment, all yellow shear arrows vanish to zero, exposing the largest normal stress sigma one and smallest normal stress sigma two.
+      - speaker: co_author
+        text: Turn forty-five degrees from those principal axes, and the diameter stands vertical across the circle, giving peak shear tau sub max equal to R.
+      - speaker: host
+        text: Knowing principal stresses sigma one, sigma two, and peak shear tau sub max tells us how hard a point is loaded from every single direction.
+      - speaker: co_author
+        text: Mohr's circle tracks stress at one single point, so next we balance how stresses change from point to point across an entire solid.
+
+  - id: s09_force_equilibrium_pde
+    kind: manim_2d
+    title: Force equilibrium PDE
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Spatial stress gradients balance distributed body forces
+    equation: '\nabla \cdot \boldsymbol{\sigma} + \mathbf{b} = \mathbf{0}'
+    manim_scene: scenes/el_part2_stress_balance.py:ForceEquilibriumPdeScene
+    beats:
+      - speaker: host
+        text: So far our stress arrows stayed equal on opposite faces, which holds only when stress is completely flat everywhere inside a body.
+      - speaker: co_author
+        text: Inside a real beam or dam, stress varies across space, so the right face carries sigma x x plus a small step d sigma x x.
+      - speaker: host
+        text: Along the top and bottom faces, shear stress also shifts by d sigma sub x y across height d y, adding another net horizontal push.
+      - speaker: co_author
+        text: Inside the whole volume acts distributed body force b, with components b sub x and b sub y such as density rho times gravity g.
+      - speaker: co_author
+        text: Adding left-to-right normal differences, bottom-to-top shear differences, and body force b sub x gives zero net horizontal force in static equilibrium.
+      - speaker: host
+        text: Dividing by block volume gives our horizontal balance PDE, x-slope of sigma x x plus y-slope of sigma x y plus b sub x equals zero.
+      - speaker: co_author
+        text: Repeating the exact same force sum vertically gives the y-equation, and together they pack neatly into compact vector form, divergence of sigma plus b equals zero.
+      - speaker: host
+        text: Check this rule on a heavy bar hanging straight down under its own weight, where vertical body force b sub y equals minus rho g.
+      - speaker: host
+        text: Look at the right chart. Tension sigma y y starts at zero on the free bottom tip and climbs linearly with slope rho g.
+      - speaker: co_author
+        text: Equilibrium divergence of sigma plus b equals zero holds for steel, rubber, and stone alike, giving three balance equations for six stress unknowns in three dimensions.
+      - speaker: host
+        text: Because equilibrium alone leaves more unknowns than equations, we must open Part Three and introduce the material law linking stress to strain.
+
+  - id: s10_hookes_law_and_lame
+    kind: manim_2d
+    title: Hooke's law and elastic moduli
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Two isotropic constants link stress and strain
+    equation: '\boldsymbol{\sigma} = 2\mu\,\boldsymbol{\varepsilon} + \lambda\,\mathrm{tr}(\boldsymbol{\varepsilon})\,\mathbf{I}'
+    manim_scene: scenes/el_part2_stress_balance.py:HookesLawAndLameScene
+    beats:
+      - speaker: co_author
+        text: Enter Part Three on material laws and exact solutions, where isotropic linear Hooke's law connects strain tensor epsilon directly to stress tensor sigma.
+      - speaker: host
+        text: For a material that behaves the same in every direction, just two elastic constants completely fix the stress-strain law shown at the bottom.
+      - speaker: co_author
+        text: Pulling a free steel bar along x stretches it by strain epsilon x x equal to axial stress sigma x x divided by Young's modulus E.
+      - speaker: co_author
+        text: At the exact same time, the bar pinches thinner sideways by negative ratio nu times axial stretch, where nu is Poisson's ratio.
+      - speaker: host
+        text: Watch our bar switch from steel at nu zero point three to rubber at zero point four eight, pinching sharply to keep nearly constant volume.
+      - speaker: co_author
+        text: Now flip Poisson's ratio negative to minus zero point three for an auxetic foam, and pulling lengthwise actually makes the bar widen sideways.
+      - speaker: host
+        text: From E and nu we get shear modulus G equal to Lamé constant mu, equal to E over two times one plus nu.
+      - speaker: host
+        text: Bulk modulus K equals E over three times one minus two nu, measuring how strongly the solid fights uniform volume compression.
+      - speaker: co_author
+        text: First Lamé constant lambda equals E nu over one plus nu times one minus two nu, coupling strain trace into normal stress through identity tensor I.
+      - speaker: host
+        text: Look at the right chart plotting G, K, and lambda as Poisson's ratio nu sweeps toward one half. Both bulk modulus K and lambda shoot skyward.
+      - speaker: co_author
+        text: Keeping elastic energy strictly positive forces Young's modulus E above zero and Poisson's ratio strictly between minus one and one half.
+      - speaker: host
+        text: To see exactly why those stability bounds lock in positive stiffness, let us measure the elastic strain energy stored inside a deformed solid next.
+
+  - id: s11_strain_energy_density
+    kind: manim_2d
+    title: Strain energy density
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Reversible elastic work splits into volume and shape
+    equation: 'W(\boldsymbol{\varepsilon}) = \frac{1}{2}\,\boldsymbol{\sigma} : \boldsymbol{\varepsilon} = W_{\mathrm{vol}} + W_{\mathrm{dist}}'
+    manim_scene: scenes/el_part3_laws_solutions.py:StrainEnergyDensityScene
+    beats:
+      - speaker: co_author
+        text: When you slowly stretch an elastic spring or bar, the mechanical work you put in gets stored reversibly inside atomic bonds with zero heat loss.
+      - speaker: host
+        text: On the left stress-strain line of slope E, the shaded teal triangle under the ramp equals strain energy density W per unit volume.
+      - speaker: co_author
+        text: In three dimensions, summing paired products sigma i j times epsilon i j gives the double-dot product, so W equals half sigma colon epsilon.
+      - speaker: host
+        text: Because Hooke's law is linear and reversible, unloading traces straight back down the same line, handing back one hundred percent of energy W.
+      - speaker: co_author
+        text: Here is the remarkable geometry hidden inside W. Any stress or strain state splits neatly into one pure size change and one pure shape twist.
+      - speaker: co_author
+        text: Hydrostatic mean stress p equal to one third trace of sigma drives volume change epsilon sub v, storing volumetric energy p squared over two K.
+      - speaker: host
+        text: Taking away that mean pressure leaves deviatoric stress and deviatoric strain e, storing shape-changing distortional energy W sub dist equal to G times e colon e.
+      - speaker: co_author
+        text: Even better, that shape energy W sub dist equals von Mises stress sigma sub v M squared divided by six times shear modulus G.
+      - speaker: host
+        text: Look at the two-part bars on the right. Pure hydrostatic pressure stores one hundred percent volume energy, while pure shear stores one hundred percent shape energy.
+      - speaker: co_author
+        text: Ductile metals yield when shape energy W sub dist crosses a critical limit, explaining directly why von Mises stress predicts plastic yielding from Scene One.
+      - speaker: host
+        text: With full three-dimensional stress, strain, and energy in hand, next we look at the two classic ways engineers reduce 3D solids down to 2D.
+
+  - id: s12_plane_stress_vs_strain
+    kind: manim_3d
+    title: Plane stress versus plane strain
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Thin plates thin freely while thick walls lock
+    equation: '\text{Plane stress: }\sigma_{zz} = 0, \qquad \text{Plane strain: }\varepsilon_{zz} = 0'
+    manim_scene: scenes/el_part3_laws_solutions.py:PlaneStressVsStrain3DScene
+    beats:
+      - speaker: co_author
+        text: Full three-dimensional elasticity solves coupled equations in x, y, and z, so engineers often simplify thin or very long structures into two dimensions.
+      - speaker: host
+        text: Look at our two side-by-side three-dimensional cubes showing the exact physical difference between a thin sheet on the left and a thick wall on the right.
+      - speaker: co_author
+        text: On the left sits a thin plate like an aircraft skin, where free air faces carry zero traction, setting thickness stress sigma z z to zero.
+      - speaker: host
+        text: Pulling that thin plate in plane tension sigma sub x x and sigma sub y y lets the sheet freely pinch thinner along z.
+      - speaker: host
+        text: Inverse Hooke's law gives thickness strain epsilon z z equal to minus nu over E times the sum of sigma x x and sigma y y.
+      - speaker: co_author
+        text: Now look at the right cube showing one thin layer deep inside a long concrete dam, tunnel wall, or thick roller pinned along the z direction.
+      - speaker: host
+        text: Surrounding material on both sides blocks thickness change completely, locking out-of-plane strain epsilon sub z z right at zero everywhere.
+      - speaker: co_author
+        text: Blocking Poisson contraction creates a hidden gold thickness stress sigma z z equal to nu times the sum of sigma x x and sigma y y.
+      - speaker: co_author
+        text: Watch how that locked thickness fights back against in-plane stretching, making the thick plane-strain block noticeably stiffer than the free thin plate.
+      - speaker: host
+        text: In the equations, every two-dimensional plane-stress formula maps straight into plane strain by replacing E with effective modulus E over one minus nu squared.
+      - speaker: co_author
+        text: You also swap nu for nu over one minus nu, raising apparent stiffness by roughly ten percent for steel and thirty percent for rubber.
+      - speaker: host
+        text: Now that we can reduce problems down to two dimensions, let us combine kinematics, Hooke's law, and equilibrium into the governing elasticity PDEs.
+
+  - id: s13_navier_cauchy_airy
+    kind: manim_2d
+    title: Navier-Cauchy and Airy potential
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Biharmonic Airy potential solves two-dimensional elasticity exactly
+    equation: '\nabla^4 \phi = \frac{\partial^4 \phi}{\partial x^4} + 2\frac{\partial^4 \phi}{\partial x^2 \partial y^2} + \frac{\partial^4 \phi}{\partial y^4} = 0'
+    manim_scene: scenes/el_part3_laws_solutions.py:NavierCauchyAiryScene
+    beats:
+      - speaker: co_author
+        text: We now hold all three pillars of elasticity, strain from displacement, Hooke's stress-strain law, and static force equilibrium divergence of sigma plus b equals zero.
+      - speaker: host
+        text: Plugging strain into Hooke's law and inserting stress into equilibrium removes stress completely, leaving the Navier-Cauchy vector PDE purely for displacement u.
+      - speaker: co_author
+        text: Look at the top equation, where shear constant mu times Laplacian of u plus lambda plus mu times gradient of divergence u balances body force b.
+      - speaker: co_author
+        text: That Navier-Cauchy system drives modern three-dimensional finite element codes whenever boundaries are complex or body forces vary across space.
+      - speaker: host
+        text: For two-dimensional problems with zero body force, George Airy discovered a clever shortcut that satisfies force equilibrium automatically before you even start solving.
+      - speaker: co_author
+        text: Define one scalar Airy potential phi of x and y, setting sigma xx to its second y-derivative and sigma yy to its second x-derivative.
+      - speaker: host
+        text: Setting shear stress sigma x y equal to minus mixed derivative phi x y makes equilibrium cancel automatically because mixed derivatives commute.
+      - speaker: host
+        text: Wait, equilibrium is free now, so what keeps those Airy stresses physically compatible without tearing gaps inside the solid?
+      - speaker: co_author
+        text: Plugging the Airy stress formulas through Hooke's law into Saint-Venant compatibility collapses all equations into one scalar biharmonic PDE, nabla to the four phi equals zero.
+      - speaker: host
+        text: Our cantilever uses fourth-degree Airy polynomial phi proportional to x y cubed over three minus c squared x y, where c is half the beam height.
+      - speaker: co_author
+        text: On the right profile, normal stress sigma x x varies linearly across height y while shear sigma x y forms a parabola vanishing on both faces.
+      - speaker: host
+        text: Biharmonic Airy potentials unlock two classic exact structural solutions, bending beams and plates with round holes, which we visit side by side next.
+
+  - id: s14_euler_bernoulli_and_kirsch_3d
+    kind: manim_3d
+    title: Euler-Bernoulli beams and Kirsch holes
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Beams bend linearly while holes triple peak stress
+    equation: '\sigma_{xx} = -\frac{M(x)\,y}{I}, \qquad \sigma_{\theta\theta}(a, \theta) = \sigma_0(1 - 2\cos 2\theta)'
+    manim_scene: scenes/el_part3_laws_solutions.py:EulerBernoulliKirsch3DScene
+    beats:
+      - speaker: co_author
+        text: Step back into three dimensions with two level side-by-side cubes comparing our two famous exact solutions, a bending beam left and a pierced plate right.
+      - speaker: host
+        text: On the left sits an Euler-Bernoulli cantilever beam carrying end load P, where flat cross-sections stay straight and perpendicular to the bent centerline w of x.
+      - speaker: co_author
+        text: That rule gives the fourth-order beam law E I times fourth derivative of w equals load q, with bend kappa equal to M over E I.
+      - speaker: host
+        text: Stress sigma x x equals minus moment M y over area moment I, which is b h cubed over twelve for width b and height h.
+      - speaker: host
+        text: Top fibers glow coral in tension, bottom fibers turn blue in compression, and doubling height h cuts deflection eightfold and peak stress fourfold.
+      - speaker: co_author
+        text: Now shift right to a three-dimensional tension plate pulled by far-field stress sigma zero with a round hole of radius a cut through.
+      - speaker: host
+        text: Because zero traction can cross the open hole rim, internal force lines swerve tightly around the cutout, crowding stress at top and bottom crowns.
+      - speaker: co_author
+        text: Solving the polar biharmonic Airy equation gives exact Kirsch rim hoop stress sigma theta theta equal to sigma zero times one minus two cosine two theta.
+      - speaker: co_author
+        text: Plugging angle theta equal to ninety degrees at the crowns gives minus two cosine one eighty, jumping hoop stress straight to three sigma zero.
+      - speaker: host
+        text: That stress concentration factor K sub t equals three from the round shape alone, staying three for any hole size inside a wide plate.
+      - speaker: co_author
+        text: At zero degrees on the sides, hoop stress flips to minus sigma zero compression, and by radius three a stress settles back near sigma zero.
+      - speaker: host
+        text: From safe beam sizing to hole hotspots, let us step back and connect our entire three-pillar basic elasticity roadmap into one unified picture.
+
+  - id: s15_elasticity_roadmap_recap
+    kind: manim_2d
+    title: Elasticity roadmap and recap
+    duration_s: 74.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Kinematics, balance, and laws close every problem
+    equation: ""
+    manim_scene: scenes/el_part3_laws_solutions.py:ElasticityRoadmapRecapScene
+    beats:
+      - speaker: co_author
+        text: Every linear elasticity problem you will ever face rests on one tight three-pillar loop connecting motion, force balance, and material stiffness.
+      - speaker: host
+        text: Pillar One tracks displacement u of X, splits symmetric strain epsilon from rigid spin omega, and checks compatibility residual eta equal to zero.
+      - speaker: co_author
+        text: Pillar Two cuts the body with Cauchy traction t equal to sigma n, proves shear symmetry sigma equals sigma transpose, and maps Mohr's circle.
+      - speaker: host
+        text: Balancing changing stresses across tiny volumes with body force b completes Pillar Two through static force equilibrium divergence of sigma plus b equals zero.
+      - speaker: co_author
+        text: Pillar Three closes the loop with Hooke's law, splits reversible work into volume and distortion, and reduces 3D to plane stress or plane strain.
+      - speaker: co_author
+        text: Putting all three pillars together produces the Navier-Cauchy displacement PDE for three-dimensional finite elements and the biharmonic Airy potential for exact two-dimensional fields.
+      - speaker: host
+        text: Those tools predict Euler-Bernoulli bending stress minus M y over I and show the triple peak K sub t equal to three around round holes.
+      - speaker: co_author
+        text: Notice how we came straight back to Scene One. Every piece works together to keep von Mises stress below yield and structural deflection safely within limits.
+      - speaker: host
+        text: All fifteen hands-on elasticity labs across the eighteen-slide studio and the open-source code behind this video are linked right in the description below.
+      - speaker: co_author
+        text: Try dragging sliders for Mohr's circle, auxetic Poisson ratios, compatibility gaps, and Kirsch holes inside the studio to feel each equation respond right away.
+      - speaker: host
+        text: Thanks for exploring basic elasticity theory with us today, and we will see you in the next computational mechanics guide.

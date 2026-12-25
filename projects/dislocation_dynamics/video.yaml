@@ -1,0 +1,523 @@
+slug: dislocation_dynamics
+title: How Dislocation Dynamics Works
+youtube_title: How Dislocation Dynamics Works (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to dislocation dynamics, from crystal slip and Burgers circuits to Cai non-singular cores, Peierls barriers, Shockley partials, Peach-Koehler forces, Frank-Read sources, Orowan loops, cross-slip, climb, nodal remeshing, fast multipoles, DDD-FEM free surfaces, Taylor hardening, and the Kroner-Nye tensor.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/dislocation-dynamics/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_why_dislocations_3d
+    kind: manim_3d
+    title: Why real crystals yield so easily
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Gliding line defects soften metals a thousandfold
+    equation: '\tau_{\mathrm{th}} \approx \frac{\mu}{2\pi} \gg \tau_y \sim 10^{-4}\mu'
+    manim_scene: scenes/ddd_part1_lines_stress.py:WhyDislocations3DScene
+    beats:
+      - speaker: host
+        text: Today, the two of us explore dislocation dynamics, starting with a metal puzzle inside this three-dimensional crystal cube.
+      - speaker: co_author
+        text: If we shear a perfect crystal block all at once, every atomic bond across the whole slip plane must break together.
+      - speaker: host
+        text: Frenkel estimated that ideal shear strength tau sub th as roughly shear modulus mu divided by two pi, which is huge.
+      - speaker: co_author
+        text: Real single-crystal metals tell a totally different story, yielding at shear stress tau sub y near ten to the minus four mu.
+      - speaker: host
+        text: Why do real crystals bend hundreds or thousands of times easier than an ideal rigid block of atoms?
+      - speaker: host
+        text: Look inside our cube at this glowing curved line defect gliding across the tilted slip plane, called a dislocation loop.
+      - speaker: co_author
+        text: Moving a dislocation breaks and reconnects only one row of atomic bonds at a time, much like sliding a rug ripple forward.
+      - speaker: host
+        text: As the glowing loop sweeps out across the slip plane, the top half of the crystal slides forward by one tiny lattice step b.
+      - speaker: co_author
+        text: On the right barrier chart versus slip shift u, the tall coral sine wave marks the Frenkel limit where every bond breaks at once.
+      - speaker: co_author
+        text: The flat green line down near zero marks dislocation glide, letting plastic slip start at tiny shear stress tau sub y.
+      - speaker: host
+        text: Dislocation dynamics tracks thousands of these moving three-dimensional lines to predict how metals bend, tangle, and harden under load.
+      - speaker: co_author
+        text: To write real math for any curved line defect, we first need an exact geometric way to measure its slip step.
+
+  - id: s02_burgers_and_edge_screw_3d
+    kind: manim_3d
+    title: Burgers vector and edge versus screw lines
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Burgers circuits measure constant slip along curved lines
+    equation: '\mathbf{b} = \oint_C \mathrm{d}\mathbf{u}, \quad \cos\theta = \hat{\mathbf{b}}\cdot\hat{\boldsymbol{\xi}}'
+    manim_scene: scenes/ddd_part1_lines_stress.py:BurgersEdgeScrew3DScene
+    beats:
+      - speaker: host
+        text: How do we measure the exact slip jump carried by a dislocation line inside a distorted three-dimensional crystal?
+      - speaker: co_author
+        text: Walk step by step around a closed loop C circling the core and integrate elastic displacement d u around that loop.
+      - speaker: host
+        text: In a perfect crystal that path closes back at its starting atom, giving a closure gap of exactly zero.
+      - speaker: host
+        text: Circling a dislocation leaves a permanent lattice mismatch arrow from start to finish, called the Burgers vector b.
+      - speaker: co_author
+        text: Because Burgers vector b stays constant everywhere along a single line, a dislocation can never just stop inside a crystal.
+      - speaker: host
+        text: Now compare line direction tangent vector xi against Burgers vector b using character angle theta between unit vectors b hat and xi hat.
+      - speaker: co_author
+        text: When b sits perpendicular to line tangent xi at theta equal to ninety degrees, we get a pure edge dislocation with an extra half-plane.
+      - speaker: co_author
+        text: Rotate the geometry so b runs parallel to tangent xi at theta equal to zero, and the atomic planes twist into a screw ramp.
+      - speaker: host
+        text: Around this curved three-dimensional loop inside our cube, Burgers vector b stays fixed while xi, the tangent at each point, turns smoothly.
+      - speaker: co_author
+        text: That means one loop naturally blends pure screw sides, pure edge fronts, and mixed arcs all on the same slip plane.
+      - speaker: host
+        text: Line energy E of theta scales with mu b squared times one minus Poisson ratio nu cosine squared theta over one minus nu.
+      - speaker: co_author
+        text: Because every distorted core strains the crystal far away, our next step is mapping the elastic stress field around each line.
+
+  - id: s03_stress_fields_and_cai_core
+    kind: manim_2d
+    title: Singular stress fields and the Cai core
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Non-singular core width smooths stress at zero radius
+    equation: 'r_a = \sqrt{r^2 + a^2}, \quad \sigma_{\theta z}^{\mathrm{ns}} = \frac{\mu b}{2\pi}\frac{r}{r_a^2}\!\left(1 + \frac{a^2}{r_a^2}\right)'
+    manim_scene: scenes/ddd_part1_lines_stress.py:StressFieldsCaiCoreScene
+    beats:
+      - speaker: host
+        text: Around an edge dislocation, the extra half-plane squeezes atoms above the slip plane and stretches atoms below in long-range lobes.
+      - speaker: co_author
+        text: Classical Volterra elasticity gives edge glide shear sigma x y proportional to mu b over two pi times one minus nu, falling as one over r.
+      - speaker: host
+        text: Switch to a pure screw line, and pressure p drops to zero while shear stress sigma theta z stays smooth and round.
+      - speaker: host
+        text: Notice that in both edge and screw formulas, stress decays slowly like one over radial distance r, so distant lines feel each other strongly.
+      - speaker: co_author
+        text: Look at what goes wrong right near distance r equal to zero along the dashed coral curve on the right plot.
+      - speaker: host
+        text: Classical linear elasticity treats the core as a zero-width line, so stress shoots up toward infinity right at r equal to zero.
+      - speaker: co_author
+        text: Those infinite forces break computer simulations whenever two dislocation segments pass close or meet at a three-way junction node.
+      - speaker: co_author
+        text: In two thousand six, Cai and co-authors solved that infinity by spreading Burgers vector b smoothly over an isotropic core width a.
+      - speaker: host
+        text: Replacing raw radius r with regularized radius r sub a equal to square root of r squared plus a squared removes the blow-up.
+      - speaker: co_author
+        text: Watch the green non-singular stress curve peak smoothly near core width a, drop to zero at the core, and match classical elasticity far away.
+      - speaker: host
+        text: Spreading the core fixes continuum elasticity, and zooming into real atomic rows shows lattice friction and partial splitting next.
+
+  - id: s04_peierls_and_shockley_partials
+    kind: manim_2d
+    title: Peierls friction and Shockley partial splitting
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Core width sets lattice friction and partial gap
+    equation: '\tau_P \approx \frac{2\mu}{1-\nu}\exp\!\left(-\frac{2\pi w}{b}\right), \quad d_{\mathrm{eq}} \propto \frac{\mu b_p^2}{\gamma_{\mathrm{sf}}}'
+    manim_scene: scenes/ddd_part1_lines_stress.py:PeierlsShockleyPartialsScene
+    beats:
+      - speaker: co_author
+        text: Even in an empty crystal with zero other defects, a gliding dislocation must climb tiny atomic hills as bonds shift row by row.
+      - speaker: host
+        text: In the Peierls-Nabarro model, slip offset phi of x rises smoothly across the core over full width w set by plane gap d and nu.
+      - speaker: co_author
+        text: That full core width enters Peierls friction stress tau sub P through an exponential factor minus two pi w over Burgers length b.
+      - speaker: co_author
+        text: Because the decay is exponential, a wide core in face-centered cubic metals gives tiny tau sub P and easy room-temperature glide.
+      - speaker: host
+        text: A narrow core in body-centered cubic metals keeps tau sub P large, making low-temperature slip much harder without thermal help.
+      - speaker: co_author
+        text: Face-centered cubic metals lower elastic energy even further through an atomic reaction on close-packed one-one-one planes.
+      - speaker: host
+        text: Watch one full Burgers vector split into two shorter Shockley partial dislocations with length b sub p equal to b over root three.
+      - speaker: host
+        text: Because line energy scales like b squared, splitting cuts elastic energy by one third, pushing the two partial lines apart.
+      - speaker: co_author
+        text: Between those two partials sits a thin strip of mismatched crystal stacking with energy per area gamma sub s f.
+      - speaker: host
+        text: Elastic push from mu b sub p squared balances gamma sub s f at width d sub e q, wide in silver and narrow in aluminum.
+      - speaker: co_author
+        text: Now that we understand cores and stress fields, let us compute the exact force that bends and pushes any dislocation line.
+
+  - id: s05_peach_koehler_and_line_tension
+    kind: manim_2d
+    title: Peach-Koehler force and line tension balance
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Stress drives lines forward while tension pulls back
+    equation: '\mathbf{f}_{\mathrm{PK}} = (\boldsymbol{\sigma}\cdot\mathbf{b})\times\boldsymbol{\xi}, \quad f_{\mathrm{LT}} = -\frac{\mathcal{T}}{R}'
+    manim_scene: scenes/ddd_part1_lines_stress.py:PeachKoehlerLineTensionScene
+    beats:
+      - speaker: host
+        text: Suppose a crystal carries a stress tensor sigma from external loads plus all neighboring dislocations across the metal.
+      - speaker: co_author
+        text: How much force pushes a unit length of dislocation with Burgers vector b and tangent direction xi?
+      - speaker: host
+        text: The Peach-Koehler law gives force per length f sub P K equal to stress sigma dotted with b, crossed with tangent xi.
+      - speaker: co_author
+        text: Because of that cross product with xi, force f sub P K always pushes strictly perpendicular to the dislocation line itself.
+      - speaker: host
+        text: Inside the slip plane, only resolved shear stress tau sub rss moves the line, giving glide force tau sub rss times b.
+      - speaker: host
+        text: Watch this pinned dislocation segment on the left bow up like a guitar string when applied shear stress tau pushes it forward.
+      - speaker: co_author
+        text: Stretching a straight line into a curved arc makes the line longer, which costs extra elastic self-energy per unit length.
+      - speaker: host
+        text: That extra length creates a restoring force f sub L T pulling back, equal to minus line tension script T over arc radius R.
+      - speaker: co_author
+        text: Simply put, line tension script T scales near half mu b squared, so tighter bends with smaller radius R pull back much harder.
+      - speaker: co_author
+        text: Look at the right chart of anisotropic tension script T of theta equal to E plus second derivative E double prime.
+      - speaker: host
+        text: Because E double prime stays positive near zero degrees, screw segments resist bending far more strongly than flexible edge segments.
+      - speaker: co_author
+        text: Knowing the net force on every segment brings us to Stage Two, how fast dislocations actually move in FCC and BCC metals.
+
+  - id: s06_fcc_drag_vs_bcc_kinks
+    kind: manim_2d
+    title: FCC phonon drag versus BCC kink pairs
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Phonon drag rules FCC while kinks rule BCC
+    equation: 'v_{\mathrm{FCC}} = \frac{\tau b}{B(T)}, \quad v_{\mathrm{BCC}} = v_0\exp\!\left(-\frac{\Delta G(\tau)}{k_B T}\right)'
+    manim_scene: scenes/ddd_part2_motion_reactions.py:FccDragVsBccKinksScene
+    beats:
+      - speaker: host
+        text: Once we know the net Peach-Koehler force on a segment, how do we turn force into actual glide speed v?
+      - speaker: co_author
+        text: Dislocations carry almost zero effective inertia, so they reach terminal speed right away in a friction-dominated mobility law.
+      - speaker: host
+        text: In face-centered cubic metals like copper or aluminum, wide cores glide smoothly over tiny Peierls hills, facing only lattice vibration drag.
+      - speaker: co_author
+        text: That gives linear viscous drag speed v sub F C C equal to resolved shear tau times b divided by drag factor B of T.
+      - speaker: co_author
+        text: Look at the left chart where speed climbs in straight lines with stress until it saturates below elastic shear wave speed c sub s.
+      - speaker: host
+        text: Raising temperature T adds more thermal lattice vibrations, raising drag B slightly and slowing high-speed FCC glide only a little.
+      - speaker: co_author
+        text: Now switch to the right chart for a screw dislocation inside a body-centered cubic metal like iron or tungsten.
+      - speaker: host
+        text: Its narrow non-planar core sits deep in a Peierls valley, so the straight screw cannot slide smoothly at low stress.
+      - speaker: co_author
+        text: Thermal energy k sub B T must kick a short pair of steps, called a kink pair, over activation barrier delta G of tau.
+      - speaker: host
+        text: Speed v sub B C C equals base speed v zero times that exponential, so cooling a BCC metal freezes screws while edges glide.
+      - speaker: co_author
+        text: Moving existing lines explains small plastic strains, so how do metals multiply millions of new dislocations during big deformations?
+
+  - id: s07_frank_read_source_3d
+    kind: manim_3d
+    title: Frank-Read dislocation multiplication in three dimensions
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Pinned arcs bow past semicircles to emit loops
+    equation: 'R = \frac{\mathcal{T}}{\tau b}, \quad \tau_c = \frac{2\mathcal{T}}{b L} \approx \frac{\mu b}{L}'
+    manim_scene: scenes/ddd_part2_motion_reactions.py:FrankReadSource3DScene
+    beats:
+      - speaker: host
+        text: Step back into our three-dimensional crystal cube to watch the famous engine that multiplies dislocations inside deforming metals.
+      - speaker: co_author
+        text: Here a single straight dislocation segment sits pinned between two gold junction nodes separated by span length L on its slip plane.
+      - speaker: host
+        text: Under small shear stress tau, Peach-Koehler drive balances line tension script T at a stable circular arc of radius R equal to T over tau b.
+      - speaker: host
+        text: Crank shear stress higher, and the glowing arc bows farther out while its radius R shrinks smaller and smaller.
+      - speaker: co_author
+        text: The tightest possible arc connecting the two pins is a perfect semicircle of radius L over two at critical stress tau sub c.
+      - speaker: host
+        text: At semicircle radius half L, critical shear tau sub c equals two script T over b L, roughly mu b over L.
+      - speaker: co_author
+        text: Notice that shorter pinned spans L need higher stress tau sub c to activate, which already hints at why tangled metals grow stronger.
+      - speaker: co_author
+        text: Once applied shear passes critical threshold tau sub c, line tension can no longer hold the segment back and the loop grows unstable.
+      - speaker: host
+        text: Watch the two billowing arms wrap back behind the gold pins into a kidney shape until opposite-sign segments touch.
+      - speaker: co_author
+        text: Where opposite arms meet, they cancel out and pinch off a full closed dislocation loop that glides away across the crystal.
+      - speaker: host
+        text: Even better, a fresh inner segment snaps right back between the two pins, ready to fire another loop over and over again.
+      - speaker: co_author
+        text: Expanding loops soon crash into particles and other dislocations, setting up the three obstacle reactions we look at next.
+
+  - id: s08_orowan_dipoles_junctions
+    kind: manim_2d
+    title: Orowan bypass, edge dipoles, and forest junctions
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Particles, dipoles, and forest junctions block dislocation glide
+    equation: '\Delta\tau_{\mathrm{Or}} = \frac{\mu b}{L - D}, \quad \tau_{\mathrm{pass}} = \frac{\mu b}{8\pi(1-\nu)h}, \quad b_3^2 < b_1^2 + b_2^2'
+    manim_scene: scenes/ddd_part2_motion_reactions.py:OrowanDipolesJunctionsScene
+    beats:
+      - speaker: host
+        text: What happens when a gliding dislocation loop hits hard alloy particles or crosses paths with dislocations on other slip planes?
+      - speaker: co_author
+        text: Look left at two hard unshearable particles of diameter D set apart center to center by distance L along the glide plane.
+      - speaker: host
+        text: Just like a Frank-Read source, the line bows through the clear gap L minus D until stress reaches Orowan threshold mu b over L minus D.
+      - speaker: host
+        text: When the arms pinch behind each particle, the main line escapes forward while leaving a closed Orowan loop wrapped tightly around the obstacle.
+      - speaker: co_author
+        text: In the middle panel, two opposite-sign edge dislocations approach along parallel slip planes separated by vertical height h.
+      - speaker: host
+        text: Their elastic fields trap each other at a forty-five degree angle unless applied stress beats passing threshold tau sub pass proportional to one over h.
+      - speaker: co_author
+        text: Now look right at two dislocations gliding on intersecting one-one-one planes that meet in a three-dimensional forest collision.
+      - speaker: co_author
+        text: When vector sum b three equal to b one plus b two lowers b squared under Frank's rule, those arms zip together.
+      - speaker: host
+        text: In FCC crystals, a Lomer-Cottrell reaction locks that zipped junction onto a closed-off zero-zero-one plane where it cannot glide.
+      - speaker: co_author
+        text: Together, Orowan loops, trapped dipoles, and sessile forest junctions act as strong anchors that force stresses higher as plastic strain grows.
+      - speaker: host
+        text: Can a blocked dislocation ever escape a jammed slip plane without breaking straight through? Two out-of-plane escape paths open next.
+
+  - id: s09_cross_slip_and_climb
+    kind: manim_2d
+    title: Screw cross-slip and high-temperature edge climb
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Screws switch planes while edges climb via vacancies
+    equation: '\nu_{\mathrm{cs}} \propto \exp\!\left(-\frac{\Delta H_{\mathrm{cs}}}{k_B T}\right), \quad \Delta\mu = k_B T\ln\!\left(\frac{c_v}{c_v^{\mathrm{eq}}}\right) + \frac{f_c\Omega}{b}'
+    manim_scene: scenes/ddd_part2_motion_reactions.py:CrossSlipAndClimbScene
+    beats:
+      - speaker: co_author
+        text: Start on the left panel with a pure screw segment blocked behind an obstacle on its primary one-one-one slip plane.
+      - speaker: host
+        text: Because Burgers vector b runs parallel to tangent xi on a screw, that line sits right along the intersection of two slip planes.
+      - speaker: co_author
+        text: To jump onto the cross-slip plane, its two Shockley partials must first squeeze back together into a narrow constricted segment.
+      - speaker: host
+        text: Cross-slip rate nu c s drops with barrier delta H c s over k B T, and that barrier rises sharply when fault energy is low.
+      - speaker: host
+        text: Metals with high fault energy gamma s f, like aluminum, cross-slip easily to bypass pile-ups and cancel opposite screws, softening late-stage work hardening.
+      - speaker: co_author
+        text: Can an edge dislocation switch planes the same way? No, because its extra half-plane locks glide strictly to one plane.
+      - speaker: host
+        text: Look right at an edge core sitting at high temperature where empty lattice sites, called vacancies, diffuse through the crystal.
+      - speaker: co_author
+        text: Absorbing vacancies trims atoms off the bottom edge of the extra half-plane, shifting the core up perpendicular to its slip plane in climb.
+      - speaker: host
+        text: Climb potential delta mu adds k B T log of vacancy concentration c v over equilibrium concentration c v eq to mechanical drive.
+      - speaker: co_author
+        text: That mechanical term equals climb force f c times atomic volume Omega over b, unlocking trapped edge dipoles and driving slow high-temperature metallic creep.
+      - speaker: host
+        text: With all motion and reaction laws ready, Stage Three turns this physics into a full three-dimensional discrete dislocation dynamics solver.
+
+  - id: s10_nodal_ddd_and_remeshing
+    kind: manim_2d
+    title: Nodal segments, Kirchhoff law, and adaptive remeshing
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Nodal segments keep Burgers sum and adapt lengths
+    equation: '\mathbf{F}_i = \sum_{e\ni i}\int_e N_i(s)\,\mathbf{f}_{\mathrm{PK}}\,\mathrm{d}s, \quad \sum_{e\ni i}\mathbf{b}_e = \mathbf{0}'
+    manim_scene: scenes/ddd_part2_motion_reactions.py:NodalDddRemeshingScene
+    beats:
+      - speaker: co_author
+        text: To simulate thousands of curved three-dimensional dislocation lines on a computer, we break every smooth curve into straight segments linked at nodes.
+      - speaker: host
+        text: Each straight segment e connects two nodes and carries its own constant Burgers vector b sub e along arc length coordinate, s.
+      - speaker: co_author
+        text: Integrating Peach-Koehler force f PK times linear shape weight N sub i along arc length, s, gives nodal force F sub i.
+      - speaker: host
+        text: Summing those integrals over every segment e touching node i, gives us the exact vector force moving node i forward.
+      - speaker: co_author
+        text: Look at this three-arm junction node where three different slip segments meet inside the crystal network.
+      - speaker: co_author
+        text: Just like current at a wire junction, outgoing Burgers vectors must sum to zero, keeping Kirchhoff conservation sum of b sub e equal to zero.
+      - speaker: host
+        text: Every single topological merge, split, or cross-slip event in a DDD code must hold that exact Burgers sum with zero leaks.
+      - speaker: co_author
+        text: Now watch what happens on the right panel as a bowing segment stretches out while a flat neighboring link shrinks tiny.
+      - speaker: host
+        text: Long straight segments miss tight bends, while tiny segments force painfully small time steps and slow the whole run down.
+      - speaker: host
+        text: Adaptive remeshing keeps every segment length l sub e inside bounds l min and l max by splitting long arcs and merging short flat links.
+      - speaker: co_author
+        text: That keeps the discrete line mesh smooth and balanced, leaving one giant computational hurdle as segment count N climbs past ten thousand.
+      - speaker: host
+        text: Because every segment creates long-range one-over-r stress everywhere, computing all pairwise forces fast takes clever algorithms next.
+
+  - id: s11_fast_multipole_and_fft
+    kind: manim_2d
+    title: Fast multipole method and spectral FFT stress
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Fast multipoles cut stress cost to linear time
+    equation: '\boldsymbol{\sigma}(\mathbf{x}) = \boldsymbol{\sigma}^{\mathrm{ext}} + \sum_{\text{near}}\boldsymbol{\sigma}_j^{\mathrm{ns}} + \sum_{\text{far}}\boldsymbol{\sigma}_{\text{cell}}^{\mathrm{MP}}'
+    manim_scene: scenes/ddd_part3_networks_continuum.py:FastMultipoleFftScene
+    beats:
+      - speaker: co_author
+        text: Suppose a three-dimensional simulation box holds fifty thousand dislocation segments interacting across the whole crystal volume.
+      - speaker: host
+        text: Finding the exact Cai non-singular stress between every pair of segments takes order N squared work, over two billion interactions every single step.
+      - speaker: co_author
+        text: Look at the quadtree grid on the left splitting our cluster of segments into tree-split boxes of width s.
+      - speaker: co_author
+        text: Total stress sigma of x inside the gold box adds external stress sigma ext plus exact Cai sums sigma j from close coral cells.
+      - speaker: host
+        text: Far away, a green box of width s at distance r looks small whenever ratio s over r drops below acceptance angle theta MAC.
+      - speaker: co_author
+        text: Skipping segment-by-segment far loops, the Fast Multipole Method packs each whole far box into compact multipole moments sigma MP.
+      - speaker: host
+        text: Passing multipole expansions up the tree and local Taylor expansions back down cuts total force work from order N squared down to linear order N.
+      - speaker: co_author
+        text: Look at the right log-log chart comparing direct N squared cost in coral against linear FMM scaling in green across one hundred thousand segments.
+      - speaker: host
+        text: For periodic boxes, a second fast option spreads plastic eigenstrain onto an M-voxel grid and solves elastic equilibrium in order M log M using FFTs.
+      - speaker: co_author
+        text: Fast stress solvers give every nodal velocity quickly, which immediately exposes the next numerical headache when stepping those nodes forward in time.
+      - speaker: host
+        text: Steep short-range forces make time stepping very stiff, and we need stable integrators plus collision rules next.
+
+  - id: s12_stiff_time_and_topology
+    kind: manim_2d
+    title: Stiff time integration and network collisions
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Implicit steps tame stiff cores before topological zipping
+    equation: '\mathbf{r}_i^{n+1} = \mathbf{r}_i^n + \frac{\Delta t}{2}\bigl(\mathbf{v}_i^n + \mathbf{v}_i^{n+1}\bigr), \quad \Delta t \le \min\!\left(\frac{\Delta r_{\max}}{v_{\max}},\;\Delta t_{\mathrm{coll}}\right)'
+    manim_scene: scenes/ddd_part3_networks_continuum.py:StiffTimeTopologyScene
+    beats:
+      - speaker: co_author
+        text: When two opposite dislocations rush within a few Burgers lengths of each other, short-range elastic attraction grows wildly steep.
+      - speaker: host
+        text: Watch the coral curve on the left when forward Euler steps node position r sub i using only start velocity v sub i.
+      - speaker: co_author
+        text: With a normal time step delta t, forward Euler overshoots right past the dipole equilibrium and wiggles violently back and forth.
+      - speaker: host
+        text: Switching to the implicit trapezoidal rule averages starting velocity v sub i at n with future velocity v sub i at n plus one.
+      - speaker: host
+        text: Look at the green curve gliding smoothly straight into equilibrium with zero wild overshoots at the exact same step size delta t.
+      - speaker: co_author
+        text: Large-scale DDD codes cap step delta t by max move delta r max over peak speed v max and collision step limit delta t sub collision.
+      - speaker: host
+        text: Look right at what happens the moment two segments come closer than critical capture radius r sub a n n.
+      - speaker: co_author
+        text: The topology engine merges the colliding arms at shared nodes, automatically zipping an attractive forest junction or canceling opposite dipoles completely.
+      - speaker: host
+        text: Later, if rising applied stress pulls hard enough, multi-arm nodes test every valid Burgers split and unzip whenever separating lowers total energy.
+      - speaker: co_author
+        text: Periodic bulk boxes capture interior forest tangling well, when free crystal surfaces sit far away from active slip planes.
+      - speaker: host
+        text: Shrink a metal crystal down to a sub-micron pillar, and nearby free surfaces change the physics through image forces and DDD-FEM next.
+
+  - id: s13_free_surfaces_and_dddfem_3d
+    kind: manim_3d
+    title: Free surfaces and DDD-FEM coupling in three dimensions
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Free surfaces pull loops out via DDD-FEM superposition
+    equation: '\boldsymbol{\sigma} = \boldsymbol{\sigma}^{\infty} + \hat{\boldsymbol{\sigma}}^{\mathrm{FEM}}, \quad f_{\mathrm{img}}^{\mathrm{screw}} = -\frac{\mu b^2}{4\pi d}'
+    manim_scene: scenes/ddd_part3_networks_continuum.py:FreeSurfacesDddFem3DScene
+    beats:
+      - speaker: co_author
+        text: Step into our fourth three-dimensional crystal box, now showing a real finite micro-pillar with traction-free outer faces.
+      - speaker: host
+        text: Infinite-medium Cai stress sigma infinity leaves fake nonzero tractions sitting on those outer pillar walls, breaking mechanical balance.
+      - speaker: co_author
+        text: For one flat free surface at distance d, zero surface traction acts just like a dashed opposite-sign mirror image loop sitting outside at minus d.
+      - speaker: co_author
+        text: For a screw segment, that mirror pulls the real loop to the free face with image force minus mu b squared over four pi d.
+      - speaker: host
+        text: Watch our glowing green dislocation loop bow toward the highlighted pillar wall, break right through the free face, and carve a permanent surface slip step.
+      - speaker: co_author
+        text: In tiny sub-micron pillars, mobile dislocations escape out the walls faster than sources multiply, causing dislocation starvation and surprisingly high strength.
+      - speaker: host
+        text: What if the pillar has curved notches, indentation tips, or a stiff ceramic coating with shear modulus mu two above crystal modulus mu one?
+      - speaker: host
+        text: Modulus contrast factor K sub mu equal to mu two minus mu one over mu two plus mu one flips sign from minus one to positive.
+      - speaker: co_author
+        text: Watch the force arrow reverse and push in as a stiff surface layer drives approaching dislocations straight back into the interior.
+      - speaker: host
+        text: For any real three-dimensional shape, DDD-FEM superposition adds a smooth finite-element stress correction sigma hat F E M to cancel boundary tractions exactly.
+      - speaker: co_author
+        text: Now that our full three-dimensional DDD solver can evolve bulk and finite crystals, Stage Four asks how discrete networks predict macroscopic hardening.
+      - speaker: host
+        text: Let us extract Taylor strength, Orowan slip rate, Kocks-Mecking curves, link statistics, and the continuum Kroner-Nye field next.
+
+  - id: s14_taylor_orowan_link_nye
+    kind: manim_2d
+    title: Taylor hardening, Orowan rate, links, and Nye tensor
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Density, links, and Nye tensor scale up plasticity
+    equation: '\tau_f = \alpha_T\mu b\sqrt{\rho}, \quad \dot{\gamma}_p = \rho_m b\bar{v}, \quad \boldsymbol{\alpha} = -\nabla\times\boldsymbol{\beta}^p'
+    manim_scene: scenes/ddd_part3_networks_continuum.py:TaylorOrowanLinkNyeScene
+    beats:
+      - speaker: co_author
+        text: How do we connect a tangled three-dimensional mesh of thousands of segments to the macroscopic stress-strain curve an engineer measures in a lab?
+      - speaker: host
+        text: First, total line length per unit crystal volume defines scalar dislocation density rho, setting average obstacle gap near one over square root of rho.
+      - speaker: co_author
+        text: Bowing past that forest sets tau sub f equal to Taylor factor alpha sub T times mu b times square root of rho.
+      - speaker: host
+        text: Meanwhile, Orowan's rule links plastic shear rate gamma dot p to mobile density rho sub m times b times mean speed v bar.
+      - speaker: co_author
+        text: Look at the top-left curve from Kocks-Mecking kinetics, where forest storage k one root rho competes with dynamic recovery minus k two rho.
+      - speaker: co_author
+        text: Early straining drives steep Stage Two linear hardening until cross-slip recovery bends the stress curve smoothly toward saturation plateau tau sub s a t.
+      - speaker: host
+        text: Scalar density alone misses network shape, so look bottom-left at the distribution P of l measuring pinned link lengths l across slip planes.
+      - speaker: co_author
+        text: Inactive planes show a single exponential curve, while active glide planes split into a double exponential mixing short junction locks with long bowing arms.
+      - speaker: host
+        text: To build continuum plasticity fields, we coarse-grain signed dislocation lines into Kroner-Nye tensor alpha equal to minus the curl of plastic distortion beta p.
+      - speaker: host
+        text: Because a curl has zero divergence, divergence of alpha equals zero keeps loop closure exact across the smooth continuum field.
+      - speaker: co_author
+        text: Watch the right chart split total density rho into statistically stored pairs that cancel inside alpha versus geometrically necessary excess lines that bend the lattice.
+      - speaker: host
+        text: Bringing all four stages together shows the complete multiscale bridge from atoms all the way up to engineering structures.
+
+  - id: s15_ddd_multiscale_recap
+    kind: manim_2d
+    title: Multiscale dislocation dynamics pipeline and recap
+    duration_s: 68.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Four multiscale stages connect atoms to engineering plasticity
+    equation: ""
+    manim_scene: scenes/ddd_part3_networks_continuum.py:DddMultiscaleRecapScene
+    beats:
+      - speaker: co_author
+        text: Stepping back across the entire multiscale pipeline, every piece of dislocation dynamics connects atomic physics directly to macroscopic metal strength.
+      - speaker: host
+        text: Stage One started at the atomic scale, calibrating elastic moduli, Burgers vectors, non-singular Cai core width a, Peierls friction, and Peach-Koehler forces.
+      - speaker: co_author
+        text: Stage Two added motion and reactions, pairing FCC drag and BCC kinks with Frank-Read loop emission, Orowan rings, dipoles, forest junctions, cross-slip, and climb.
+      - speaker: host
+        text: Stage Three turned those rules into three-dimensional nodal DDD solvers using Kirchhoff conservation, adaptive remeshing, fast multipoles, stiff stepping, and DDD-FEM boundaries.
+      - speaker: co_author
+        text: Stage Four scaled up collective networks into Taylor hardening, Orowan slip rates, Kocks-Mecking saturation, active link-length statistics, and continuum Kroner-Nye fields.
+      - speaker: co_author
+        text: Together, atomistic models feed DDD parameters, and three-dimensional DDD benchmarks calibrate crystal plasticity finite-element laws for real engineering parts.
+      - speaker: host
+        text: Anytime you analyze metal yield, size effects, or work hardening, walk straight along those four stages from single cores to collective networks.
+      - speaker: co_author
+        text: You can test every single mechanism yourself inside the thirty-seven-slide hands-on Dislocation Dynamics studio linked right in the description below.
+      - speaker: host
+        text: All open-source Python solvers and animation scripts behind every figure and three-dimensional loop in this video are linked right below as well.
+      - speaker: co_author
+        text: Thanks for exploring dislocation dynamics with the two of us, and we will see you in the next computational mechanics guide.
