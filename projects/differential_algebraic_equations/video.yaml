@@ -1,0 +1,523 @@
+slug: differential_algebraic_equations
+title: How Differential-Algebraic Equations Work
+youtube_title: How Differential-Algebraic Equations Work (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to differential-algebraic equations, from constrained motion and singular mass matrices to Kirchhoff circuits, Lagrange pendulums, differential index, hidden constraints, constraint drift, Baumgarte damping, Gear-Gupta-Leimkuhler stabilization, BDF, and Radau IIA solvers.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/differential-algebraic-equations/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_motion_with_hard_rules_3d
+    kind: manim_3d
+    title: Motion with hard algebraic rules
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Hard rules lock moving parts onto curved surfaces
+    equation: 'm\ddot{\mathbf{q}} = m\mathbf{g}_0 - 2\lambda\mathbf{q}, \quad \|\mathbf{q}\|^2 - L^2 = 0'
+    manim_scene: scenes/dae_part1_structure.py:MotionWithHardRulesScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring differential-algebraic equations, starting with a heavy bob swinging freely on a three-dimensional sphere of fixed radius L.
+      - speaker: co_author
+        text: Gravity pulls mass m straight down with acceleration g zero, while a rigid rod locks position vector q onto that sphere at every instant.
+      - speaker: host
+        text: Without that rigid rod, an ordinary differential equation lets the bob drop straight through the sphere in free fall right along the yellow path.
+      - speaker: co_author
+        text: Adding the rod turns the problem into motion with a hard rule, so the squared length of q minus L squared equals zero.
+      - speaker: host
+        text: That hard rule creates an inward pull force F sub c equal to minus two times lambda times q pointing straight toward the center pivot.
+      - speaker: host
+        text: Here lambda of t is an unknown algebraic multiplier that adjusts at every instant so the rod gives the exact tension needed to hold radius L.
+      - speaker: co_author
+        text: Watch what happens when a plain explicit time stepper tries to track this swing without keeping that surface rule step by step.
+      - speaker: host
+        text: Look at the coral curve peeling right off the sphere as tiny step errors pile up and stretch the rigid rod longer and longer.
+      - speaker: co_author
+        text: The green constrained path glides smoothly across the sphere while keeping the distance from the pivot locked right at rod length L.
+      - speaker: co_author
+        text: Notice why ordinary differential equation solvers struggle here. We pair differential laws for velocity directly with a zero-derivative rule for position.
+      - speaker: host
+        text: Putting mass m times acceleration q double dot equal to gravity plus rod force, paired with the sphere rule, defines a differential-algebraic equation, or DAE.
+      - speaker: co_author
+        text: To see exactly how a DAE differs mathematically from an ordinary differential equation, let us compare their matrix forms next.
+
+  - id: s02_explicit_ode_vs_dae
+    kind: manim_2d
+    title: Explicit ODE versus implicit DAE
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: A singular mass matrix locks fast states instantly
+    equation: 'F(t, y, \dot{y}) = 0, \quad M\dot{y} = f(t, y), \quad \det M = 0'
+    manim_scene: scenes/dae_part1_structure.py:ExplicitOdeVsDaeScene
+    beats:
+      - speaker: host
+        text: In an explicit ordinary differential equation, rate x dot stands alone on the left equal to flow rule f of time t and state x.
+      - speaker: co_author
+        text: A general implicit DAE writes all rules together as residual F of t, y, and y dot equal to zero, mixing rates with algebraic laws.
+      - speaker: host
+        text: Many models sit in descriptor form, where mass matrix M multiplies rate y dot on the left equal to f of t and y.
+      - speaker: host
+        text: Full state y pairs slow variable x with fast variable z, while diagonal matrix M holds one and small timescale epsilon.
+      - speaker: co_author
+        text: When epsilon is small and positive, determinant of M equals epsilon, so M still has an inverse and we get a stiff ordinary differential equation.
+      - speaker: host
+        text: Watch the phase plane on the left and time curve z of t on the right as epsilon shrinks toward zero.
+      - speaker: co_author
+        text: Starting off the teal curve g equals zero, fast state z drops onto the curve over a short time of order epsilon.
+      - speaker: co_author
+        text: As epsilon shrinks smaller and smaller, that boundary layer gets steeper until z snaps straight onto the curve almost at time zero.
+      - speaker: host
+        text: At the exact limit epsilon equals zero, determinant of M hits zero, so mass matrix M becomes singular and M inverse is completely gone.
+      - speaker: co_author
+        text: That zero bottom row turns the second equation into a hard algebraic rule g of x and z equal to zero with no time derivative left.
+      - speaker: host
+        text: Because singular M leaves some variables with derivatives and others without, our next natural step is to split state y into two parts.
+
+  - id: s03_semi_explicit_form
+    kind: manim_2d
+    title: Semi-explicit differential and algebraic split
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Differential states move while algebraic states snap
+    equation: '\dot{x} = f(t, x, z), \quad 0 = g(t, x, z)'
+    manim_scene: scenes/dae_part1_structure.py:SemiExplicitFormScene
+    beats:
+      - speaker: co_author
+        text: Splitting full state y into differential part x and algebraic part z gives the standard semi-explicit DAE form shown at the bottom of the screen.
+      - speaker: host
+        text: Differential state x of t moves smoothly according to rate rule x dot equals f of t, x, and z, carrying memory from step to step.
+      - speaker: co_author
+        text: Algebraic state z of t has no time derivative, so it must follow rule g of t, x, and z equals zero always.
+      - speaker: host
+        text: Picture the teal curve g of x and z equals zero in the x-z plane as a rigid track guiding every valid state pair.
+      - speaker: host
+        text: As differential coordinate x glides smoothly left and right along the bottom axis, algebraic coordinate z tracks along the curve with zero delay.
+      - speaker: co_author
+        text: When can we be sure each value of x pins down one unique nearby branch z equal to phi of t and x along that track?
+      - speaker: host
+        text: By the implicit function theorem, we check the algebraic Jacobian g sub z, meaning the partial derivative of constraint g with respect to z.
+      - speaker: co_author
+        text: When determinant of g sub z stays nonzero, partial x-slope of phi equals minus g sub z inverse times g sub x, the x-derivative of g.
+      - speaker: host
+        text: Now switch the track to a folded cubic curve where the curve bends straight back vertically at two sharp turning spots.
+      - speaker: co_author
+        text: At each gold fold dot, slope g sub z hits zero, so uniqueness breaks at that spot and solvers cannot step past without jumping branches.
+      - speaker: host
+        text: Regular semi-explicit systems with invertible g sub z show up everywhere in engineering, starting with an everyday electrical circuit ruled by Kirchhoff laws.
+
+  - id: s04_circuit_kirchhoff_dae
+    kind: manim_2d
+    title: Kirchhoff circuit as an index-one DAE
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Circuits mix smooth storage with instant node rules
+    equation: 'C\dot{v}_C = \frac{v_1 - v_C}{R_2}, \quad 0 = \frac{v_1 - v_{\mathrm{in}}}{R_1} + \frac{v_1 - v_C}{R_2} + \frac{v_1}{R_3}'
+    manim_scene: scenes/dae_part1_structure.py:CircuitKirchhoffDaeScene
+    beats:
+      - speaker: co_author
+        text: Look at this simple resistor-capacitor circuit driven by input voltage source v sub in of t across resistors R one, R two, and R three.
+      - speaker: host
+        text: Capacitor C stores charge, so voltage v sub C is a differential state where C times voltage rate v sub C dot equals branch current.
+      - speaker: co_author
+        text: Now look at middle resistor junction node one, with voltage v one, where three resistor branches meet with zero capacitor attached directly.
+      - speaker: host
+        text: Because charge cannot pile up at a pure resistor junction, Kirchhoff's current law sets the sum of all three outgoing currents equal to zero.
+      - speaker: co_author
+        text: We write this circuit in singular matrix form M v dot equals matrix A times voltage vector v plus input vector b of t.
+      - speaker: host
+        text: Notice capacitance C sits in the top diagonal entry of M while the bottom row for node v one holds all zeros.
+      - speaker: co_author
+        text: Differentiating current balance by v one gives conductances G one plus G two plus G three, each one over R, always positive and invertible.
+      - speaker: host
+        text: Because that algebraic block inverts in one step, this resistor-capacitor network is a textbook index-one differential-algebraic equation.
+      - speaker: co_author
+        text: Now drive the circuit with a sharp square-wave input v sub in, shown as the dashed gray line in our real numerical simulation below.
+      - speaker: host
+        text: Watch algebraic voltage v one in green jump sharply at every square-wave cliff while capacitor voltage v sub C curves smoothly without jumping.
+      - speaker: co_author
+        text: Adding a series inductor L adds differential current i sub L while keeping node v one algebraic, so regular circuits stay index one.
+      - speaker: host
+        text: Next, let us look at a mechanical pendulum where the algebraic unknown never even shows up inside the constraint equation itself.
+
+  - id: s05_pendulum_lagrange_dae
+    kind: manim_2d
+    title: Cartesian pendulum and Lagrange multiplier
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Tension locks circular motion without appearing in g
+    equation: 'm\dot{u} = -2\lambda x, \quad m\dot{v} = -mg_0 - 2\lambda y, \quad x^2 + y^2 - L^2 = 0'
+    manim_scene: scenes/dae_part1_structure.py:PendulumLagrangeDaeScene
+    beats:
+      - speaker: co_author
+        text: Place a flat rigid pendulum of mass m and rod length L in Cartesian coordinates x and y with velocity components u and v.
+      - speaker: host
+        text: Rates x dot equals u and y dot equals v join Newton's laws for m times u dot and v dot under gravity g zero.
+      - speaker: co_author
+        text: Along the rod, multiplier lambda creates force minus two lambda x and minus two lambda y holding x squared plus y squared at L squared.
+      - speaker: host
+        text: Look left at our pendulum snapshot swinging down from high up, where the blue arrow shows velocity and the coral arrow shows inward pull.
+      - speaker: co_author
+        text: On the right chart, look at how algebraic multiplier lambda of t changes smoothly across every full swing of the rigid rod.
+      - speaker: co_author
+        text: At the bottom of the arc, speed peaks and gravity pulls away from the pivot, so signed tension two lambda L reaches its largest positive pull.
+      - speaker: host
+        text: Near the top turning point above the pivot, lambda dips below the dashed zero line into negative values, meaning the rigid rod pushes in compression.
+      - speaker: co_author
+        text: Now compare this pendulum constraint x squared plus y squared minus L squared equals zero against our electrical circuit constraint from the previous scene.
+      - speaker: host
+        text: In the circuit, node voltage v sub one sat right inside the algebraic rule so its partial derivative stayed positive and invertible right away.
+      - speaker: host
+        text: Here, algebraic multiplier lambda never appears inside position constraint g, making the partial derivative of g with respect to lambda equal to zero everywhere.
+      - speaker: co_author
+        text: Because g sub lambda stays zero everywhere, we measure how deeply the algebraic variable is buried using a key number called differential index.
+
+  - id: s06_differential_index
+    kind: manim_2d
+    title: Counting the differential index
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Differential index counts derivatives needed to reach ODEs
+    equation: '\nu = \min\Bigl\{k \in \mathbb{N}_0 \;\Big|\; \{F, \dot{F}, \dots, F^{(k)}\} = 0 \Rightarrow \dot{\mathbf{y}} = \Phi(t, \mathbf{y})\Bigr\}'
+    manim_scene: scenes/dae_part2_index_drift.py:DifferentialIndexScene
+    beats:
+      - speaker: host
+        text: How do we measure how far a differential-algebraic equation sits from an ordinary differential equation? We count time derivatives using the differential index nu.
+      - speaker: co_author
+        text: From residual F equals zero, nu is the smallest whole number k of derivatives needed to reach explicit ODE rule Phi of t and y.
+      - speaker: host
+        text: Notice that an ordinary differential equation already gives y dot with zero extra derivatives, so every regular ODE simply has differential index nu equal to zero.
+      - speaker: host
+        text: In our resistor-capacitor circuit, one single time derivative of the algebraic current law gives v sub one dot right away, confirming index nu equals one.
+      - speaker: co_author
+        text: Now climb the derivative ladder on our rigid pendulum, starting at k equals zero with position rule x squared plus y squared equals L squared.
+      - speaker: host
+        text: At step zero, only positions x and y appear, and multiplier lambda is still completely hidden from view.
+      - speaker: co_author
+        text: Taking the first derivative at k equals one gives x u plus y v equals zero, bringing in velocity while lambda stays hidden.
+      - speaker: co_author
+        text: A second derivative at k equals two gives u squared plus v squared minus g zero y minus two lambda L squared over m equals zero.
+      - speaker: host
+        text: At step two, multiplier lambda finally appears algebraically so we can solve for lambda in terms of current position and velocity.
+      - speaker: co_author
+        text: Wait, we still have only lambda, and we need its time rate lambda dot to reach a full explicit ODE for every single variable.
+      - speaker: host
+        text: One final third derivative at k equals three gives lambda dot equal to minus three m g zero v over two L squared, proving index three.
+      - speaker: co_author
+        text: Why does climbing from index one to index two and three cause numerical trouble? Let us watch what happens when tiny noise enters each level.
+
+  - id: s07_index_1_vs_2_vs_3
+    kind: manim_2d
+    title: Comparing index one, index two, and index three
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Higher index differentiates noise and blows up errors
+    equation: 'z_1 = q + \delta(t), \quad z_2 = \dot{q} + \dot{\delta}(t), \quad z_3 = \ddot{q} + \ddot{\delta}(t)'
+    manim_scene: scenes/dae_part2_index_drift.py:IndexCompareScene
+    beats:
+      - speaker: host
+        text: Compare our three classic engineering index levels side by side, an index-one circuit, an index-two velocity constraint like incompressible flow, and an index-three rigid pendulum.
+      - speaker: co_author
+        text: An index-nu DAE acts like nilpotent matrix N, where N to nu equals zero, in N y dot plus y equals forcing input q of t.
+      - speaker: host
+        text: Solving that nilpotent block shows state y depends on q and its derivatives all the way up to derivative order nu minus one.
+      - speaker: co_author
+        text: That hidden differentiation hurts on a computer, where roundoff always adds a tiny wiggle delta of t equal to size A times sine omega t.
+      - speaker: co_author
+        text: Look at the top green curve for an index-one system, where algebraic variable z sub one just adds raw noise delta with gain one.
+      - speaker: host
+        text: In the middle gold panel for index-two variable z sub two, one hidden derivative turns A sine omega t into A omega cosine omega t.
+      - speaker: co_author
+        text: That single hidden derivative multiplies the wiggle size by angular frequency omega, making fast numerical jitter ten times louder at omega equal to ten.
+      - speaker: host
+        text: In the bottom coral panel for index-three variable z sub three, two hidden derivatives turn that ripple into minus A omega squared sine omega t.
+      - speaker: co_author
+        text: On the right log-scale gain chart, index one stays flat at one, index two climbs like omega, and index three shoots up steeply like omega squared.
+      - speaker: host
+        text: At high numerical frequencies, a tiny rounding error in an index-three solver gets boosted a hundred or a thousand times, ruining Newton solves and step accuracy.
+      - speaker: co_author
+        text: Hidden derivatives do more than boost numerical noise. They also limit where any DAE solution is allowed to start at time zero.
+
+  - id: s08_consistent_initial_values
+    kind: manim_2d
+    title: Consistent initial values on the tangent bundle
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Valid starts lie on surface and tangent plane
+    equation: 'g(x_0, y_0) = 0, \quad \nabla g(x_0, y_0) \cdot (u_0, v_0)^T = 0'
+    manim_scene: scenes/dae_part2_index_drift.py:ConsistentInitialValuesScene
+    beats:
+      - speaker: host
+        text: For an ordinary differential equation, you can drop your starting point anywhere in space with any starting speed and march straight ahead with zero trouble.
+      - speaker: co_author
+        text: In a differential-algebraic equation, picking any starting numbers breaks the math right away because the state must follow the hard rule at time zero.
+      - speaker: host
+        text: Look at our coral starting dot q zero equal to x zero and y zero sitting outside the teal pendulum circle of radius L.
+      - speaker: host
+        text: Because x zero squared plus y zero squared minus L squared is nonzero, rule g of q zero fails before step one even starts.
+      - speaker: co_author
+        text: Even if you started on the circle, coral velocity arrow v zero, with components u zero and v zero, points partly out from the center.
+      - speaker: host
+        text: That radial part breaks the hidden velocity rule, gradient nabla g dot v zero equals zero, where nabla g points straight out.
+      - speaker: co_author
+        text: To repair a rough starting guess before time stepping begins, solvers run a nonlinear consistent initialization projection onto the tangent bundle T M.
+      - speaker: co_author
+        text: First, radial projection scales q zero straight back onto the circle, giving consistent position q star equal to L over norm q zero times q zero.
+      - speaker: host
+        text: Next, orthogonal velocity projection strips away the part along radial normal vector n, leaving tangent velocity v star gliding right along the dashed tangent line.
+      - speaker: co_author
+        text: Once q star and v star follow g equals zero and g dot equals zero, the acceleration rule fixes initial multiplier lambda star uniquely.
+      - speaker: host
+        text: Let us lift this flat picture into three dimensions next so we can see all three hidden constraint manifolds locked together in space.
+
+  - id: s09_hidden_constraints_3d
+    kind: manim_3d
+    title: Hidden constraints on a three-dimensional manifold
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Position, tangent velocity, and normal force lock together
+    equation: '\mathcal{M}_0 = \{g = 0\} \supset \mathcal{M}_1 = \{g = \dot{g} = 0\} \supset \mathcal{M}_2 = \{g = \dot{g} = \ddot{g} = 0\}'
+    manim_scene: scenes/dae_part2_index_drift.py:HiddenConstraints3DScene
+    beats:
+      - speaker: co_author
+        text: Step back inside our 3D box and view all three linked constraints acting at once on a swinging spherical pendulum.
+      - speaker: host
+        text: The glowing blue sphere is primary position manifold M zero, with x squared plus y squared plus z squared minus L squared equal to zero.
+      - speaker: co_author
+        text: Now place the gold pendulum bob right on that sphere and attach the see-through flat tangent plane touching the surface at current position q.
+      - speaker: co_author
+        text: Velocity v stays flat, so constraint Jacobian G of q, the derivative of g with respect to q, times v equals zero, forming manifold M one.
+      - speaker: host
+        text: Watch the blue tangent velocity arrow glide smoothly inside that tilted plane, carrying zero radial motion into or out of the sphere.
+      - speaker: co_author
+        text: Next, look at the coral arrow pointing straight through the tangent plane and inward along the rigid rod toward the pivot.
+      - speaker: host
+        text: That inward arrow is constraint force minus two lambda q, while the yellow arrow pulls mass m straight down under gravity g zero.
+      - speaker: host
+        text: Notice how normal tension lambda balances radial gravity and inward centripetal acceleration so the bob turns smoothly along the curved sphere with zero lift-off.
+      - speaker: co_author
+        text: That balance is the second hidden rule g double dot equals zero, narrowing valid states even further into acceleration manifold M two.
+      - speaker: host
+        text: Rotating our box shows how M two sits inside M one inside M zero, locking position, tangent speed, and normal tension at every instant.
+      - speaker: co_author
+        text: Seeing those three linked rules raises a practical question. Can we simply replace position constraint g equals zero with acceleration rule g double dot equals zero?
+      - speaker: host
+        text: That shortcut turns an index-three pendulum into an index-one system, and in the very next scene we will see the hidden trap it creates.
+
+  - id: s10_constraint_drift
+    kind: manim_2d
+    title: Constraint drift in unstabilized index reduction
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Differentiating constraints drops feedback and causes drift
+    equation: '\ddot{g} = r_h(t) \implies g(t) = g(0) + \dot{g}(0)\, t + \mathcal{O}(h^p\, t^2)'
+    manim_scene: scenes/dae_part2_index_drift.py:ConstraintDriftScene
+    beats:
+      - speaker: co_author
+        text: Suppose we take our index-three pendulum, differentiate the circle rule twice, solve directly for multiplier lambda, and hand the reduced index-one system to a standard solver.
+      - speaker: host
+        text: On paper with exact real numbers and consistent initial values, keeping g double dot equal to zero guarantees g dot and g stay zero forever.
+      - speaker: co_author
+        text: Watch what really happens on screen when we march this naive index-one pendulum forward using explicit Heun steps of size h.
+      - speaker: host
+        text: Look at the coral path on the left. Loop after loop, the bob spirals off the dashed teal circle so radius r drifts past L.
+      - speaker: co_author
+        text: Why did our rigid rod stretch even though we enforced the exact acceleration formula for lambda at every single step?
+      - speaker: host
+        text: Write the error equations for residual g and rate g dot as a two-by-two system driven by numerical step error r sub h of t.
+      - speaker: host
+        text: That matrix with zero, one over zero, zero has a double zero eigenvalue, giving zero restoring pull whenever error enters.
+      - speaker: co_author
+        text: With nothing pulling g back, for a solver of order p, step error h to the power p integrates into linear velocity drift g dot.
+      - speaker: host
+        text: Integrating again adds starting errors g of zero and g dot of zero times t, plus order h to the power p times t squared.
+      - speaker: co_author
+        text: On the right log chart, position error g climbs steadily over time for Euler, Heun, and even fourth-order RK4.
+      - speaker: host
+        text: Clearly we cannot drop position feedback without paying in growing drift, which leads straight to our first practical fix, Baumgarte stabilization.
+
+  - id: s11_baumgarte_stabilization
+    kind: manim_2d
+    title: Baumgarte spring-damper stabilization
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Spring and damper terms pull drift back
+    equation: '\ddot{g} + 2\alpha\,\dot{g} + \beta^2\, g = 0 \quad (\alpha > 0,\; \beta > 0)'
+    manim_scene: scenes/dae_part3_solvers_guide.py:BaumgarteStabilizationScene
+    beats:
+      - speaker: co_author
+        text: If differentiating twice broke constraint feedback because of a double zero root, Baumgarte noticed we can replace g double dot equals zero with a damped oscillator.
+      - speaker: host
+        text: Adding damping two alpha g dot and spring beta squared g builds g double dot plus two alpha g dot plus beta squared g equals zero.
+      - speaker: co_author
+        text: Positive constant alpha damps radial speed error g dot like a shock absorber, while beta pulls position error g back like a spring.
+      - speaker: co_author
+        text: Because both terms are zero whenever g and g dot equal zero, every exact solution on the true circle follows the exact same physical motion.
+      - speaker: host
+        text: Look at the left pendulum plot where we start the bob off the circle on purpose with an initial radial gap delta r zero.
+      - speaker: co_author
+        text: The dashed gold plain curve stays off the circle and drifts farther away, while the green Baumgarte curve spirals smoothly straight back onto radius L.
+      - speaker: host
+        text: Checking the error roots s equals minus alpha plus or minus square root of alpha squared minus beta squared tells us how to tune those gains.
+      - speaker: host
+        text: Setting damping ratio zeta equal to alpha over beta equal to one gives critical damping, pulling constraint errors down fast with zero bouncing overshoot.
+      - speaker: co_author
+        text: On the right log error chart, underdamped gains ring up and down as they decay, while critical alpha equals beta equals five drops straight down.
+      - speaker: host
+        text: Watch out for one practical catch. Setting alpha and beta too high adds artificial stiffness that can make explicit steppers unstable unless step h shrinks.
+      - speaker: co_author
+        text: Can we lock both position and velocity constraints straight to machine precision without ever guessing damping gains alpha and beta? Yes, through the GGL method.
+
+  - id: s12_index_reduction_ggl
+    kind: manim_2d
+    title: Gear-Gupta-Leimkuhler stabilized index two
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Two multipliers hold position and velocity without gains
+    equation: '\dot{\mathbf{q}} = \mathbf{v} - G(\mathbf{q})^T\mu, \quad M\dot{\mathbf{v}} = \mathbf{f}(\mathbf{q}) - G(\mathbf{q})^T\lambda, \quad g(\mathbf{q}) = 0, \quad G(\mathbf{q})\mathbf{v} = 0'
+    manim_scene: scenes/dae_part3_solvers_guide.py:IndexReductionGglScene
+    beats:
+      - speaker: host
+        text: In nineteen eighty-five, Gear, Gupta, and Leimkuhler found a way to reduce index-three mechanics to index two while enforcing both position and velocity constraints at once.
+      - speaker: co_author
+        text: Wait, if we keep both position rule g of q equals zero and velocity rule G times v equals zero, do we over-constrain the system?
+      - speaker: host
+        text: Adding a second constraint would over-constrain the system unless we add one matching second algebraic variable, extra multiplier mu of t.
+      - speaker: host
+        text: Inertia matrix M times acceleration v dot equals applied force f of q minus G transpose lambda, while q dot equals v minus G transpose mu.
+      - speaker: co_author
+        text: Here G of q is the constraint Jacobian d g by d q, equal to row vector two x and two y for our circular pendulum.
+      - speaker: host
+        text: Along any exact smooth path, multiplying q dot by G gives G G transpose mu equal to G v minus g dot, which equals zero.
+      - speaker: co_author
+        text: Because G times G transpose is invertible, extra multiplier mu equals zero everywhere on the exact solution, so GGL never changes the true physical motion.
+      - speaker: co_author
+        text: Inside an implicit discrete time step, though, mu turns on just enough to project every numerical position right back onto g of q equals zero.
+      - speaker: host
+        text: Look at our real implicit midpoint GGL run on the left log chart beside naive index-one and tuned Baumgarte at the same coarse step h.
+      - speaker: co_author
+        text: Both position residual g and velocity residual g dot sit flat down near ten to the minus fourteen with zero drift and zero hand-tuned gains.
+      - speaker: host
+        text: On the right panel, extra multiplier mu of t stays tiny near ten to the minus three, acting only as an automatic step corrector.
+      - speaker: co_author
+        text: Now that we know how to set up regular index-one and index-two DAEs, let us open the two leading implicit solver engines, starting with BDF.
+
+  - id: s13_bdf_for_daes
+    kind: manim_2d
+    title: Backward Differentiation Formulas for index-one DAEs
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Implicit BDF solves differential and algebraic equations together
+    equation: '\sum_{j=0}^{k} \alpha_j x_{n+1-j} = h\beta_0 f(x_{n+1}, z_{n+1}), \quad 0 = g(x_{n+1}, z_{n+1})'
+    manim_scene: scenes/dae_part3_solvers_guide.py:BdfForDaesScene
+    beats:
+      - speaker: host
+        text: How do major industrial codes like DASSL and SUNDIALS IDA march huge sparse DAE networks forward? Their core engine is Backward Differentiation Formulas, or BDF.
+      - speaker: co_author
+        text: For order-k step h, weights alpha sub j over index j blend next state x sub n plus one with past states against beta zero f.
+      - speaker: host
+        text: Setting order k to one gives Backward Euler, x sub n plus one minus x sub n equals h times f at the future state pair.
+      - speaker: co_author
+        text: Order two blends three halves x sub n plus one minus two x sub n plus half x sub n minus one equal to h f.
+      - speaker: co_author
+        text: At the same time, BDF keeps the algebraic rule coupled, pairing the difference law straight with g of next x and next z equals zero.
+      - speaker: host
+        text: At each time step, a coupled Newton solve finds both x sub n plus one and z sub n plus one together using block Jacobian J.
+      - speaker: co_author
+        text: Block Jacobian J puts identity I with slopes f sub x and f sub z above algebraic slopes g sub x and g sub z.
+      - speaker: host
+        text: For a regular index-one DAE where g sub z is invertible, that coupled matrix J stays invertible even as step h gets very small.
+      - speaker: host
+        text: Watch our real nonlinear index-one BDF run on the left, tracking smooth differential state x of t and coupled algebraic state z of t.
+      - speaker: co_author
+        text: On the right log chart, BDF-2 cuts the error several times below BDF-1 at the same step h while locking manifold error g near Newton tolerance.
+      - speaker: host
+        text: Variable-order BDF from order one through five works well on huge sparse index-one networks, but multistep history makes sharp restarts and index-two accuracy harder.
+      - speaker: co_author
+        text: For stiff, tight-tolerance, or higher-index constrained mechanics, one-step implicit Runge-Kutta methods led by Radau IIA take center stage next.
+
+  - id: s14_radau_iia_high_index_3d
+    kind: manim_3d
+    title: Stiffly accurate Radau IIA in three dimensions
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Stiffly accurate Radau IIA locks orbits onto manifolds
+    equation: 'M(Y_i - y_n) = h\sum_{j=1}^{s} a_{ij} f(t_n + c_j h, Y_j), \quad y_{n+1} = Y_s'
+    manim_scene: scenes/dae_part3_solvers_guide.py:RadauIiaHighIndex3DScene
+    beats:
+      - speaker: host
+        text: Go back inside our 3D box with the spherical pendulum, comparing explicit stepping against two-stage Radau IIA at the exact same coarse step h.
+      - speaker: co_author
+        text: Each stage state Y sub i sums weights a sub i j times rate f at stage times t sub n plus c sub j h.
+      - speaker: host
+        text: Because stage matrix A is invertible, the zero rows of singular mass matrix M lock every stage Y sub i onto g equals zero.
+      - speaker: co_author
+        text: Non-stiffly-accurate methods like implicit midpoint extrapolate past the internal stage to build y sub n plus one, bouncing slightly off curved manifolds.
+      - speaker: host
+        text: Radau IIA avoids that extrapolation bounce completely through a built-in property called stiff accuracy, placing final stage node c sub s right at one.
+      - speaker: host
+        text: Look at the two-stage Radau IIA tableau on the right, where bottom matrix row three quarters and one quarter equals final weight vector b transpose.
+      - speaker: co_author
+        text: Since the last row of matrix A equals b transpose, state y sub n plus one equals stage Y sub s with zero extrapolation error.
+      - speaker: host
+        text: Watch our real Radau IIA solver on the GGL index-two pendulum march in green across the sphere surface inside our box.
+      - speaker: co_author
+        text: Even at a coarse step where explicit integration spirals off the sphere in coral, Radau IIA locks onto radius L below ten to minus twelve.
+      - speaker: host
+        text: Even better, Radau IIA is one-step, A-stable, and L-stable, so stiff transients die out right away without ringing across both index-one and index-two systems.
+      - speaker: co_author
+        text: With both BDF and Radau IIA ready in our toolkit, how do you check a brand-new real-world DAE and choose the right solver workflow?
+      - speaker: host
+        text: Let us put everything together into a four-step practical checklist and step back across our entire DAE roadmap.
+
+  - id: s15_practical_checklist_recap
+    kind: manim_2d
+    title: Practical DAE checklist and roadmap recap
+    duration_s: 68.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Check index, reduce, initialize, then solve implicitly
+    equation: ""
+    manim_scene: scenes/dae_part3_solvers_guide.py:PracticalChecklistRecapScene
+    beats:
+      - speaker: co_author
+        text: Whenever a new constrained physical system lands on your desk, follow four clear steps before calling any time integrator.
+      - speaker: host
+        text: First, check mass-matrix rank and index nu. Circuits and chemistry start at index one, incompressible Navier-Stokes sits at index two, and multibody joints start at three.
+      - speaker: co_author
+        text: Second, reduce the index whenever nu is two or higher, choosing Baumgarte damping for quick explicit runs or GGL index-two stabilization for gain-free accuracy.
+      - speaker: host
+        text: Third, always project your starting guess onto a consistent pair y zero and y dot zero holding primary and hidden constraints before taking step one.
+      - speaker: co_author
+        text: Fourth, match your implicit solver to the system, picking variable-order BDF like IDA for large sparse index-one models and Radau IIA for stiff or tight-tolerance mechanics.
+      - speaker: co_author
+        text: Stepping back across our four-stage roadmap, we began with singular mass matrices, semi-explicit splits, Kirchhoff circuits, and Cartesian Lagrange pendulums.
+      - speaker: host
+        text: Next, we counted derivatives for differential index nu, measured noise growth like omega to the power nu minus one, and saw hidden constraints in three dimensions.
+      - speaker: co_author
+        text: We then exposed quadratic constraint drift under naive reduction, fixed it with Baumgarte damping and gain-free GGL multipliers, and built coupled BDF and Radau IIA solvers.
+      - speaker: host
+        text: All fifteen hands-on DAE labs across the eighteen-slide studio and the open-source code behind this video are linked right in the description below.
+      - speaker: co_author
+        text: Thanks for walking through differential-algebraic equations with us, and we will see you in the next computational mechanics guide.

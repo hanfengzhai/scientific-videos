@@ -1,0 +1,525 @@
+slug: dmd
+title: How Dynamic Mode Decomposition Works
+youtube_title: How Dynamic Mode Decomposition Works (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to Dynamic Mode Decomposition, from mixed space-time wavefields and Exact DMD to unit-circle spectra, optimal forecasts, 2D vortex wakes, Koopman lifting, Extended DMD, Hankel delay and HAVOK chaos, control separation, noise debiasing, sparse and multi-resolution modes, and physics-informed manifolds.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/dmd/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_mixed_spacetime_3d
+    kind: manim_3d
+    title: Mixed space-time wavefields in three dimensions
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Mixed waves untangle into simple single-rate modes
+    equation: '\mathbf{x}_k \approx \sum_{j=1}^{r} \boldsymbol{\phi}_j\, \mu_j^k\, b_j'
+    manim_scene: scenes/dmd_part1_exact_dmd.py:MixedSpacetimeScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring Dynamic Mode Decomposition, starting with a three-dimensional waving surface recorded across space and time.
+      - speaker: co_author
+        text: Inside this three-dimensional box, one floor axis shows spatial position x, the second shows time t, and vertical height tracks measured field u.
+      - speaker: host
+        text: At first glance, that rolling surface looks messy because real physical measurements blend several moving waves together at the exact same spot.
+      - speaker: co_author
+        text: Watch what happens when Dynamic Mode Decomposition splits that tangled sheet into two simpler surfaces gliding right below it.
+      - speaker: host
+        text: The first blue surface carries one broad spatial shape that cycles slowly and fades gently as time moves forward.
+      - speaker: host
+        text: Right below it, the second coral surface carries a sharper spatial shape that cycles almost three times faster and dies out much sooner.
+      - speaker: co_author
+        text: Adding those two clean waving pieces back together matches our original complicated measurement at every point in space and time.
+      - speaker: host
+        text: That modal sum sits in one short formula at the bottom, where vector x sub k stores our full spatial snapshot at discrete step k.
+      - speaker: co_author
+        text: Summing index j from one to r modes, vector phi sub j holds a fixed spatial shape, and scalar b sub j sets its starting weight.
+      - speaker: co_author
+        text: Complex single-step factor mu sub j to power k moves mode j forward with one rate of growth or decay and one spin rate.
+      - speaker: host
+        text: Finding those paired shapes and rates straight from data without knowing the governing equations is the heart of Dynamic Mode Decomposition.
+      - speaker: co_author
+        text: Before we build the algorithm step by step, let us see why classic tools like POD and Fourier transforms struggle on this exact signal.
+
+  - id: s02_pod_fft_vs_dmd
+    kind: manim_2d
+    title: Why POD and FFT fall short alone
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: DMD pairs each spatial shape with one rate
+    equation: '\mu_j = e^{(\alpha_j + i\,2\pi f_j)\Delta t}'
+    manim_scene: scenes/dmd_part1_exact_dmd.py:PodFftVsDmdScene
+    beats:
+      - speaker: host
+        text: When engineers look at our mixed two-wave signal, two standard tools usually come to mind first, Proper Orthogonal Decomposition and the Fast Fourier Transform.
+      - speaker: co_author
+        text: Start on the left with Proper Orthogonal Decomposition, or POD, which ranks spatial modes only by how much energy they hold.
+      - speaker: host
+        text: Because POD forces every spatial shape to be orthogonal to every other shape, it cannot keep our two non-orthogonal spatial modes separate.
+      - speaker: co_author
+        text: Look at the time trace of POD mode one right on screen, where fast ripples ride straight on top of the slow wave.
+      - speaker: host
+        text: POD mixes both frequencies into the same spatial mode, so one POD shape does not map here to one simple physical wave rate.
+      - speaker: host
+        text: Next, look in the middle panel at a Fourier transform taken from one sensor probe along the signal.
+      - speaker: co_author
+        text: FFT finds the two frequency peaks clearly, while dropping the full spatial pattern and assuming every sine wave runs forever with zero decay.
+      - speaker: host
+        text: Because our real waves fade over time, FFT smears those peaks wide and gives no direct exponential decay rate at all.
+      - speaker: co_author
+        text: Now look at the right panel, where Dynamic Mode Decomposition ties space and time together inside one complex multiplier mu sub j.
+      - speaker: co_author
+        text: Writing mu sub j as e to alpha sub j plus imaginary unit i two pi f sub j, times delta t, packs both rates.
+      - speaker: host
+        text: Here alpha sub j is growth or decay rate, f sub j is frequency, delta t is step size, and next we find them from snapshots.
+
+  - id: s03_snapshot_pairs_svd
+    kind: manim_2d
+    title: Shifted snapshot pairs and low-rank SVD
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Shifted snapshots and SVD filter sensor noise
+    equation: '\mathbf{X}'' \approx \mathbf{A}\mathbf{X}, \quad \mathbf{X} \approx \mathbf{U}_r \boldsymbol{\Sigma}_r \mathbf{V}_r^*'
+    manim_scene: scenes/dmd_part1_exact_dmd.py:SnapshotPairsSvdScene
+    beats:
+      - speaker: co_author
+        text: To turn raw measurements into modes and frequencies, we start by arranging every recorded spatial frame as a column vector x sub k of length n.
+      - speaker: host
+        text: Suppose we collect frames from x zero through x sub m, separated by one fixed time step delta t across the recording.
+      - speaker: co_author
+        text: Place frames x zero through x sub m minus one into matrix X, and shifted frames one through m into partner matrix X prime.
+      - speaker: host
+        text: Every matching column pair puts a current state x sub k directly opposite its next state x sub k plus one.
+      - speaker: co_author
+        text: Core DMD looks for the best-fit linear operator A that steps every column of X forward to X prime, making X prime roughly A times X.
+      - speaker: co_author
+        text: In least squares, the best matrix A equals X prime times the pseudoinverse of X, minimizing the total squared mismatch across all frames.
+      - speaker: host
+        text: Wait, if each frame holds a million fluid grid points, forming that giant n by n matrix A directly would fill memory right away.
+      - speaker: co_author
+        text: Worse still, real sensors always add random measurement noise that can spoil a full-rank inverse and invent fake dynamic modes.
+      - speaker: host
+        text: A rank-r Singular Value Decomposition, or SVD, solves both troubles, writing X roughly as U sub r Sigma sub r V sub r star.
+      - speaker: co_author
+        text: U sub r holds spatial shapes, Sigma sub r holds strength weights called singular values, V sub r holds time curves, and star means conjugate transpose.
+      - speaker: host
+        text: Keeping only singular values above the Gavish-Donoho noise cutoff tau drops the flat noise tail, giving us a small basis ready to compress operator A.
+
+  - id: s04_reduced_operator_modes
+    kind: manim_2d
+    title: Reduced operator and Exact DMD modes
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Projecting A builds exact modes from r eigenpairs
+    equation: '\tilde{\mathbf{A}} = \mathbf{U}_r^*\mathbf{X}''\mathbf{V}_r\boldsymbol{\Sigma}_r^{-1}, \quad \boldsymbol{\Phi} = \mathbf{X}''\mathbf{V}_r\boldsymbol{\Sigma}_r^{-1}\mathbf{W}'
+    manim_scene: scenes/dmd_part1_exact_dmd.py:ReducedOperatorModesScene
+    beats:
+      - speaker: co_author
+        text: With our small rank-r basis U sub r in hand, we never need to build the full n by n matrix A at all.
+      - speaker: host
+        text: Projecting the linear operator onto those r leading spatial directions gives a tiny r by r matrix called A tilde.
+      - speaker: co_author
+        text: Matrix A tilde equals U sub r star X prime V sub r Sigma sub r inverse, shrinking millions of rows down to r.
+      - speaker: host
+        text: Think physically about what A tilde measures. It tells us how a small vector of POD weights turns into its next-step POD weights.
+      - speaker: co_author
+        text: Next, we solve tiny eigenproblem A tilde W equals W Lambda, where diagonal Lambda holds discrete eigenvalues mu one through mu sub r.
+      - speaker: co_author
+        text: Here each column w sub j of matrix W is a reduced eigenvector living inside our low-dimensional POD space.
+      - speaker: host
+        text: Best of all, every nonzero eigenvalue mu sub j of tiny A tilde is an exact eigenvalue of the giant n-by-n operator A.
+      - speaker: co_author
+        text: Now we lift those reduced eigenvectors W back up into full n-dimensional space to see the physical spatial modes in matrix Phi.
+      - speaker: host
+        text: In Exact DMD, we multiply X prime times V sub r times Sigma sub r inverse times W, lifting modes straight through the future data space.
+      - speaker: host
+        text: Check the eigenpair error on screen. Exact DMD modes follow A times phi sub j equals mu sub j phi sub j to machine zero.
+      - speaker: co_author
+        text: Projected modes using U sub r times W run slightly faster, while staying inside the column space of X whenever X prime steps outside it.
+      - speaker: host
+        text: Now that Exact DMD hands us every eigenvalue mu sub j and spatial mode phi sub j, how do we read stability off the complex plane?
+
+  - id: s05_unit_circle_nyquist
+    kind: manim_2d
+    title: Complex unit circle and Nyquist limit
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Unit-circle poles give continuous rates and Nyquist bounds
+    equation: '\omega_j = \frac{\ln \mu_j}{\Delta t} = \alpha_j + i\,2\pi f_j, \quad f_{\mathrm{Nyq}} = \frac{1}{2\Delta t}'
+    manim_scene: scenes/dmd_part1_exact_dmd.py:UnitCircleNyquistScene
+    beats:
+      - speaker: co_author
+        text: Plot each discrete DMD eigenvalue mu sub j on the complex plane, with real part across and imaginary part going up, right around the unit circle.
+      - speaker: host
+        text: Because each time step multiplies mode j by another factor of mu sub j, its distance from the origin tells us growth or decay right away.
+      - speaker: co_author
+        text: If the radius of mu sub j is less than one, powers shrink toward zero and that spatial shape fades out smoothly over time.
+      - speaker: host
+        text: If mu sub j lands right on the unit circle with radius one, the wave keeps constant height forever with neither growth nor decay.
+      - speaker: co_author
+        text: And if mu sub j steps outside the unit circle with radius above one, powers climb exponentially fast and signal an unstable growing mode.
+      - speaker: co_author
+        text: Meanwhile, the angle around the circle measures how many radians the wave turns during a single sampling step delta t.
+      - speaker: host
+        text: To switch from discrete steps into continuous physical units, take the complex logarithm of mu sub j and divide by step size delta t.
+      - speaker: co_author
+        text: That gives omega sub j, real alpha sub j plus imaginary two pi f sub j, with f sub j in cycles per second, or hertz.
+      - speaker: host
+        text: Look at how that map turns the stable inside of the unit disk into the whole left half of the continuous plane where alpha is negative.
+      - speaker: host
+        text: One sampling limit applies here. Step delta t can only tell apart waves up to Nyquist frequency f sub Nyq, one over two delta t.
+      - speaker: co_author
+        text: Watch that fast coral wave above f sub Nyq. At our sample dots, it matches a slower folded blue wave, a trap called aliasing.
+      - speaker: host
+        text: Once our sampling rate clears Nyquist with modes and continuous rates ready, we can forecast any future time directly without stepping frame by frame.
+
+  - id: s06_spectral_forecast_amplitudes
+    kind: manim_2d
+    title: Spectral forecasts and optimal mode amplitudes
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Optimal all-frame weights keep future forecasts accurate
+    equation: '\mathbf{x}(t) \approx \sum_{j=1}^{r} \boldsymbol{\phi}_j\, e^{\omega_j t}\, b_j, \quad \min_{\mathbf{b}}\|\mathbf{X} - \boldsymbol{\Phi}\,\mathrm{diag}(\mathbf{b})\,\mathbf{V}_{\mathrm{and}}\|_F^2'
+    manim_scene: scenes/dmd_part2_spectrum_koopman.py:SpectralForecastAmplitudesScene
+    beats:
+      - speaker: co_author
+        text: With spatial modes phi sub j and continuous rates omega sub j already found, predicting future state x of t becomes one fast modal sum.
+      - speaker: host
+        text: Each spatial shape phi sub j multiplies exponential time factor e to the power omega sub j times t and its starting amplitude b sub j.
+      - speaker: co_author
+        text: Notice how fast that rollout is. Finding the state ten seconds ahead needs just one sum at time t without marching through steps in between.
+      - speaker: host
+        text: The one last piece is choosing that amplitude vector b, telling us how strongly each mode enters the measured signal.
+      - speaker: host
+        text: The fastest recipe maps frame zero onto the modes, giving starting weights b zero equal to Phi pseudoinverse times x sub zero.
+      - speaker: co_author
+        text: Wait, what happens when a brief sensor glitch hits frame zero right when the recording starts?
+      - speaker: host
+        text: Look at the coral forecast curve on screen. That single frame-zero glitch shifts b zero and pushes the whole unseen future forecast off the true wave.
+      - speaker: co_author
+        text: We can fix that weakness by solving one small global least-squares problem across every recorded frame in matrix X at once.
+      - speaker: host
+        text: Vandermonde matrix V sub and holds powers of mu sub j across row j, while diag of b scales it by weight b sub j.
+      - speaker: co_author
+        text: Minimizing the total squared error across every matrix entry, that squared Frobenius norm, finds optimal weights b sub opt that average out frame-zero noise.
+      - speaker: host
+        text: Watch the green optimal forecast glide straight across the unseen future window, giving us a full Core DMD engine ready for real two-dimensional fluid flows.
+
+  - id: s07_2d_coherent_wake_3d
+    kind: manim_3d
+    title: Two-dimensional vortex wake modes in three dimensions
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Flattening two-dimensional wakes separates steady and shedding modes
+    equation: '\mathbf{x}_k = \operatorname{vec}(\zeta(\cdot, t_k)), \quad \zeta(\mathbf{r}, t) \approx \phi_0(\mathbf{r}) + 2\operatorname{Re}\sum_{h=1}^{H} b_h\,\phi_h(\mathbf{r})\,e^{i\,2\pi h f_{\mathrm{St}} t}'
+    manim_scene: scenes/dmd_part2_spectrum_koopman.py:CoherentWake3DScene
+    beats:
+      - speaker: co_author
+        text: So far our snapshots were one-dimensional lines, so how does Exact DMD study a full two-dimensional fluid flow swirling behind a round cylinder?
+      - speaker: host
+        text: Start with a grid of zeta of position r and time t sub k, measuring fluid spin called vorticity at every pixel across the wake.
+      - speaker: co_author
+        text: The flattening map vec reads every N sub x by N sub y grid in one fixed order into a snapshot column x sub k.
+      - speaker: host
+        text: Once every flow frame is a column, Exact DMD runs unchanged, and reshaping each eigenvector back onto the grid shows clear two-dimensional flow patterns.
+      - speaker: co_author
+        text: Look inside our three-dimensional box, where the moving vorticity surface sheds alternating red and blue vortices downstream behind the cylinder.
+      - speaker: co_author
+        text: First, DMD finds one real eigenvalue sitting right at mu sub zero equals one, which means zero frequency and zero decay.
+      - speaker: host
+        text: That mode phi sub zero is the steady time-averaged mean wake, showing two opposite shear lobes trailing behind the obstacle.
+      - speaker: co_author
+        text: Next, DMD pulls out a strong unit-circle pair spinning at Strouhal shedding rate f sub St, shown as that glowing blue-red wavy surface.
+      - speaker: host
+        text: Index h counts harmonics up to H, each complex mode phi sub h carries weight b sub h, and twice the real part restores real vorticity.
+      - speaker: host
+        text: Look at the phase angle of mode phi sub one tilting downstream, showing both the traveling wave direction and drift speed of each vortex.
+      - speaker: co_author
+        text: Higher harmonics at two and three times f sub St add finer double-row ripples that sharpen the thin shear layers behind the cylinder.
+      - speaker: host
+        text: Exact DMD handles periodic wakes well because linear modes track them closely, but what happens when a system bends strongly under nonlinear dynamics?
+
+  - id: s08_koopman_operator
+    kind: manim_2d
+    title: The Koopman operator and exact nonlinear lifting
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Lifting states into observables turns nonlinear motion linear
+    equation: '\mathbf{x}_{k+1} = \mathbf{F}(\mathbf{x}_k), \quad (\mathcal{K}g)(\mathbf{x}) = g(\mathbf{F}(\mathbf{x}))'
+    manim_scene: scenes/dmd_part2_spectrum_koopman.py:KoopmanOperatorScene
+    beats:
+      - speaker: co_author
+        text: When motion follows nonlinear map x sub k plus one equals F of x sub k, paths bend along curves no linear matrix fits globally.
+      - speaker: host
+        text: In nineteen thirty-one, Bernard Koopman changed the view by tracking scalar measurement functions g of x across the full state space.
+      - speaker: co_author
+        text: Define the Koopman operator K so that K applied to observable g at state x equals g taken one step later at F of x.
+      - speaker: host
+        text: Even when flow map F is strongly nonlinear, operator K acts linearly on observables because shifting a sum equals summing the shifted functions.
+      - speaker: co_author
+        text: The price of that exact global linearity is dimension. While state x lives in a few numbers, the space of all possible observables g is infinite-dimensional.
+      - speaker: co_author
+        text: Wait, can a nonlinear system ever close into a small exact linear system with just one smart extra observable?
+      - speaker: host
+        text: On the left, x one decays at rate lambda one while x two bends toward parabola x one squared at rate lambda two.
+      - speaker: co_author
+        text: Because of that x one squared term, every path curves sharply onto a slow parabolic valley in the x one, x two plane.
+      - speaker: host
+        text: Now add just one lifted observable, x one squared itself, forming a three-number state vector with x one, x two, and x one squared.
+      - speaker: host
+        text: Taking its time derivative closes into an exact three by three constant matrix with rates lambda one, lambda two, and two lambda one along the diagonal.
+      - speaker: co_author
+        text: With constant b equal to lambda two over lambda two minus two lambda one, phi two equals x two minus b x one squared, straightening paths.
+      - speaker: host
+        text: Exact small closures like that are rare in practice, so next we ask how to lift general nonlinear systems using data-driven feature dictionaries.
+
+  - id: s09_edmd_and_ridge
+    kind: manim_2d
+    title: Extended DMD dictionaries and ridge damping
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Feature dictionaries and ridge damping stabilize nonlinear models
+    equation: '\mathbf{K}_\alpha = \boldsymbol{\Psi}_{\mathbf{X}''}\boldsymbol{\Psi}_{\mathbf{X}}^*\bigl(\boldsymbol{\Psi}_{\mathbf{X}}\boldsymbol{\Psi}_{\mathbf{X}}^* + \alpha \mathbf{I}\bigr)^{-1}'
+    manim_scene: scenes/dmd_part2_spectrum_koopman.py:EdmdAndRidgeScene
+    beats:
+      - speaker: co_author
+        text: When we do not know an exact Koopman closure ahead of time, Extended DMD picks a dictionary vector psi of x holding p nonlinear features.
+      - speaker: host
+        text: Common choices include simple powers like x squared and x cubed, or smooth radial basis bumps spread across phase space.
+      - speaker: co_author
+        text: Applying all p features to every snapshot in X and X prime builds two lifted matrices, Psi sub X and Psi sub X prime.
+      - speaker: host
+        text: Then Extended DMD solves one linear least-squares regression inside that lifted space to find the p by p finite Koopman matrix K.
+      - speaker: co_author
+        text: Test this on a damped nonlinear Duffing oscillator whose cubic spring bends phase orbits into skewed loops on the left.
+      - speaker: co_author
+        text: Plain linear DMD on raw position and velocity misses that cubic bend quickly, drifting away from the true unseen orbit.
+      - speaker: host
+        text: Lifting with cubic polynomials matches the nonlinear spring force directly and tracks the spiraling phase portrait closely across dozens of steps.
+      - speaker: co_author
+        text: Wait, if adding features helps, why not throw in dozens of radial basis bumps right away to get near-zero training error?
+      - speaker: host
+        text: Watch what happens with an undamped bump dictionary. The observable Gram matrix G equal to Psi sub X times Psi sub X star turns badly conditioned.
+      - speaker: host
+        text: Tiny noise then pushes stray eigenvalues of K outside the unit circle, making the undamped rollout blow up off the chart.
+      - speaker: co_author
+        text: Adding ridge penalty alpha times identity I builds damped matrix K sub alpha, pulling stray poles inside the disk before turning to hidden states.
+
+  - id: s10_hankel_and_havok_3d
+    kind: manim_3d
+    title: Time-delay Hankel embedding and Lorenz HAVOK in 3D
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Time delays unfold hidden states and chaotic bursts
+    equation: '\frac{\mathrm{d}}{\mathrm{d}t}\mathbf{v}_{1:r-1} \approx \mathbf{A}_{\mathrm{H}}\,\mathbf{v}_{1:r-1} + \mathbf{b}_{\mathrm{H}}\,v_r(t)'
+    manim_scene: scenes/dmd_part2_spectrum_koopman.py:HankelAndHavokScene
+    beats:
+      - speaker: host
+        text: In many real experiments, we cannot measure every state variable or guess a polynomial dictionary because we only have one single sensor time trace.
+      - speaker: co_author
+        text: Even a simple cosine standing wave looks rank-one to plain DMD from one probe, leaving no room for a complex conjugate pair on the unit circle.
+      - speaker: host
+        text: Takens delay embedding fixes this by building a block-Hankel matrix H that lines up q time-shifted copies of the scalar measurement down each column.
+      - speaker: co_author
+        text: Setting delay depth q to two or more unfolds that hidden velocity partner right away and restores both unit-circle conjugate poles.
+      - speaker: host
+        text: Now apply that same Hankel delay SVD to just one scalar x sensor from the chaotic Lorenz butterfly inside our three-dimensional box.
+      - speaker: host
+        text: Factoring H into U, Sigma, and V star gives delay coordinates v one through v sub r that unfold the whole butterfly from one wire.
+      - speaker: co_author
+        text: This framework is called HAVOK, short for Hankel Alternative View of Koopman, and it splits those delay coordinates into two very different roles.
+      - speaker: host
+        text: The time rate of change of leading coordinates v one through r minus one follows calm linear matrix A sub H most of the time.
+      - speaker: co_author
+        text: Meanwhile, the trailing delay coordinate v sub r of t enters through coupling vector b sub H as a sparse external forcing signal.
+      - speaker: co_author
+        text: Look at the bottom trace of v sub r of t. While motion loops calmly on one wing, forcing v sub r stays nearly zero.
+      - speaker: host
+        text: Right before Lorenz jumps to the opposite wing, forcing v sub r fires a sharp yellow burst lighting up that switch zone.
+      - speaker: co_author
+        text: Treating nonlinearity as rare forcing bursts worked well on chaos, and it raises our next real-world question when known external actuators push a linear plant.
+
+  - id: s11_dmdc_control
+    kind: manim_2d
+    title: DMD with control separating plant and input
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Recording control inputs recovers true unforced plant poles
+    equation: '\mathbf{X}'' = \mathbf{A}\mathbf{X} + \mathbf{B}\boldsymbol{\Upsilon} = \begin{bmatrix}\mathbf{A} & \mathbf{B}\end{bmatrix}\boldsymbol{\Omega}'
+    manim_scene: scenes/dmd_part3_extensions_physics.py:DmdcControlScene
+    beats:
+      - speaker: host
+        text: Real engineering hardware rarely coasts on its own, because heaters, thrusters, flaps, and motors constantly push the state with known control inputs u sub k.
+      - speaker: co_author
+        text: Write forced discrete motion as x sub k plus one equals plant matrix A times x sub k plus input matrix B times u sub k.
+      - speaker: host
+        text: Look at what happens on the complex plane when we run plain unforced DMD on snapshots recorded while an actuator is actively pushing the system.
+      - speaker: co_author
+        text: Plain DMD tries to explain the extra kicks inside matrix A alone, dragging the estimated coral poles far away from the true gold plant eigenvalues.
+      - speaker: host
+        text: A model with biased plant poles fails as soon as you change the control schedule or turn the actuator off to test free coasting response.
+      - speaker: host
+        text: Dynamic Mode Decomposition with Control, or DMDc, fixes that bias by collecting all recorded inputs u sub k into a control snapshot matrix Upsilon.
+      - speaker: co_author
+        text: Next, we join state matrix X on top of control matrix Upsilon to form one combined input-space data matrix Omega.
+      - speaker: host
+        text: Our forced equation now reads as one clean block product, X prime equals block matrix A beside B times combined matrix Omega.
+      - speaker: co_author
+        text: Using one SVD on Omega and a second output-space SVD on X prime separates the low-rank unforced plant A from the actuation gain matrix B.
+      - speaker: host
+        text: Watch the green DMDc poles snap right on top of the true gold eigenvalues while matching the forced response across every unseen control push.
+      - speaker: co_author
+        text: Separating known control kicks clears out actuation bias, but even an unforced system still has a steady pole shift whenever sensors carry measurement noise.
+
+  - id: s12_noise_debiasing
+    kind: manim_2d
+    title: Noise bias, forward-backward DMD, and TLS-DMD
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Forward-backward and TLS projection cancel noise damping bias
+    equation: '\mathbf{A}_{\mathrm{fb}} = \bigl(\mathbf{A}_{\mathrm{fwd}}\mathbf{A}_{\mathrm{bwd}}^{-1}\bigr)^{1/2}, \quad \mathbf{P}_r = \mathbf{V}_{Z,r}\mathbf{V}_{Z,r}^*'
+    manim_scene: scenes/dmd_part3_extensions_physics.py:NoiseDebiasingScene
+    beats:
+      - speaker: host
+        text: Suppose an unforced wave keeps steady unit-circle energy while every sensor frame picks up random measurement noise of variance sigma sub n squared.
+      - speaker: co_author
+        text: Standard DMD puts noisy matrix X on the right side, inflating inner product X times X star with a positive diagonal noise floor.
+      - speaker: host
+        text: Dividing by that inflated denominator shrinks the estimated matrix A toward zero, pulling every coral standard DMD eigenvalue inside the unit circle.
+      - speaker: co_author
+        text: Notice how dangerous that inward shift is. Adding more noisy snapshots never removes the bias, so standard DMD falsely predicts that steady waves will die out.
+      - speaker: host
+        text: Forward-Backward DMD uses time symmetry. Running forward from X to X prime gives operator A sub fwd, whose noisy poles pull inward.
+      - speaker: host
+        text: Then flip time and run DMD backward from X prime back to X to get backward operator A sub bwd, whose own poles also shrink inward.
+      - speaker: co_author
+        text: Inverting backward operator A sub bwd flips its inward shrinkage into a matching stretch out past the true unit circle.
+      - speaker: host
+        text: Taking the matrix square root of A sub fwd times A sub bwd inverse gives operator A sub fb, canceling leading noise bias in one step.
+      - speaker: co_author
+        text: Total Least-Squares DMD, or TLS-DMD, avoids inverting A sub bwd by joining X and X prime vertically into one tall snapshot matrix Z.
+      - speaker: co_author
+        text: Its rank-r SVD gives shared row basis V sub Z r and projector P sub r equal to V sub Z r times its conjugate transpose.
+      - speaker: host
+        text: Projecting X and X prime onto that shared clean row space finishes TLS-DMD, and both fbDMD and TLS-DMD poles snap back onto the unit circle.
+      - speaker: co_author
+        text: Once our eigenvalues are unbiased, real high-rank datasets can still carry dozens of weak clutter modes or brief bursts that need smarter mode selection.
+
+  - id: s13_spdmd_and_mrdmd
+    kind: manim_2d
+    title: Sparsity-promoting DMD and multi-resolution mrDMD
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Sparse pruning and halving splits isolate key bursts
+    equation: '\min_{\mathbf{b}}\|\mathbf{X} - \boldsymbol{\Phi}\,\mathrm{diag}(\mathbf{b})\,\mathbf{V}_{\mathrm{and}}\|_F^2 + \gamma\sum_{j=1}^{r}|b_j|'
+    manim_scene: scenes/dmd_part3_extensions_physics.py:SpdmdAndMrdmdScene
+    beats:
+      - speaker: host
+        text: Even after SVD denoising and debiasing, an extracted DMD spectrum often holds many weak minor modes alongside just two or three main physical shapes.
+      - speaker: co_author
+        text: Sparsity-promoting DMD, or spDMD, keeps only the key modes by adding an L-one penalty gamma times the sum of absolute mode amplitudes b sub j.
+      - speaker: host
+        text: Here scalar gamma controls how strongly we reward sparsity. Setting gamma to zero keeps all r modes, while raising gamma drives weak amplitudes to zero.
+      - speaker: co_author
+        text: Once that L-one solve picks the active set of nonzero modes, a quick polishing step refits their weights with no shrinkage bias.
+      - speaker: host
+        text: Look at the accuracy-versus-mode-count Pareto curve on the right. Cutting from eight modes down to four barely changes the reconstruction error at all.
+      - speaker: host
+        text: Dropping below those four true modes causes error to jump sharply, pointing straight to the clean elbow where the real physical dynamics sit.
+      - speaker: co_author
+        text: Now imagine a different challenge, where a slow background drift runs across the whole window while one short high-frequency burst flashes briefly past the midpoint.
+      - speaker: host
+        text: Global DMD uses full-length exponentials across the whole span T, so it smears that short burst across quiet times where nothing happened.
+      - speaker: co_author
+        text: Multi-resolution DMD, or mrDMD, solves this by recursively peeling away slow modes whenever the size of omega sub j sits below cutoff rho sub l.
+      - speaker: co_author
+        text: After taking away the slow background at level zero, mrDMD splits span T into halves of length T over two, repeating down finer blocks.
+      - speaker: host
+        text: Watch the time-frequency energy grid light up right over the third quarter, isolating the exact time window and frequency of that short burst.
+      - speaker: co_author
+        text: We now handle nonlinearities, delays, control, noise, sparsity, and bursts, leaving one final question when we already know an exact conservation or symmetry law.
+
+  - id: s14_physics_informed_dmd
+    kind: manim_2d
+    title: Physics-informed DMD on structured matrix manifolds
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Matrix manifolds lock physical conservation laws into A
+    equation: '\mathbf{A}_{\mathrm{pi}} = \arg\min_{\mathbf{A}\in\mathcal{M}}\|\mathbf{X}'' - \mathbf{A}\mathbf{X}\|_F'
+    manim_scene: scenes/dmd_part3_extensions_physics.py:PhysicsInformedDmdScene
+    beats:
+      - speaker: host
+        text: Standard DMD searches over every possible unconstrained matrix A, so noisy measurements can easily break known conservation or spatial symmetry laws.
+      - speaker: co_author
+        text: Physics-informed DMD, or piDMD, solves this by minimizing the Frobenius fit error while restricting operator A sub pi onto a physical matrix manifold M.
+      - speaker: host
+        text: Take a periodic traveling wave whose total energy must stay fixed over time, with sensor noise added to our snapshots.
+      - speaker: co_author
+        text: Look at the coral curve from unconstrained DMD. Because noise pulls poles inside the unit circle, predicted wave energy leaks away step after step.
+      - speaker: co_author
+        text: To enforce exact energy conservation, piDMD constrains A onto the orthogonal manifold where A transpose times A equals identity matrix I.
+      - speaker: host
+        text: That constrained fit has an exact Procrustes answer from one SVD of X prime times X transpose in the reduced basis, locking poles to radius one.
+      - speaker: co_author
+        text: Watch the green orthogonal piDMD energy line stay dead flat at one point zero across forty unseen forecast steps despite the noisy training frames.
+      - speaker: host
+        text: Other physical laws give exact manifolds too. Self-adjoint diffusion sets A equal to A transpose, while skew-symmetric operators set A equal to minus A transpose.
+      - speaker: co_author
+        text: For shift-invariant periodic grids, circulant piDMD writes A as inverse Fourier matrix F star times diagonal multiplier D times F.
+      - speaker: host
+        text: Restricting A to that shift-invariant manifold cuts free parameters from n squared down to n, stopping noise overfitting with far fewer snapshots.
+      - speaker: co_author
+        text: Now that we have built every piece from basic snapshots to physics manifolds, let us tie the whole DMD workflow and method selector together.
+
+  - id: s15_dmd_workflow_recap
+    kind: manim_2d
+    title: Four-step DMD pipeline and method selector recap
+    duration_s: 68.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Match your DMD variant to your data physics
+    equation: ""
+    manim_scene: scenes/dmd_part3_extensions_physics.py:DmdWorkflowRecapScene
+    beats:
+      - speaker: host
+        text: Step back now and view the full four-step Dynamic Mode Decomposition pipeline we built from start to finish.
+      - speaker: co_author
+        text: First, gather evenly spaced snapshots into shifted pairs X and X prime, and filter sensor noise with a low-rank SVD above cutoff tau.
+      - speaker: host
+        text: Second, map onto tiny r by r matrix A tilde, solve its eigenpairs, and lift Exact DMD spatial modes phi sub j back into full space.
+      - speaker: co_author
+        text: Third, check unit-circle poles and continuous rates omega sub j below the Nyquist limit, and find optimal all-frame Vandermonde amplitudes b sub opt.
+      - speaker: host
+        text: Fourth, forecast unseen future times directly and pick the right DMD variant whenever real measurements break plain linear assumptions.
+      - speaker: host
+        text: Use Extended DMD with ridge damping for nonlinear state closures, and use Hankel time-delay or HAVOK when a single sensor tracks hidden or chaotic dynamics.
+      - speaker: co_author
+        text: Use DMDc to separate external control inputs, fbDMD or TLS-DMD to remove sensor noise bias, and spDMD or mrDMD to prune weak modes or isolate bursts.
+      - speaker: co_author
+        text: And whenever conservation or shift symmetry holds, lock it directly into your operator with physics-informed DMD on a structured matrix manifold.
+      - speaker: host
+        text: All thirty-three slides with hands-on Dynamic Mode Decomposition labs and the open-source code behind this video are linked right in the description below.
+      - speaker: co_author
+        text: Thanks for exploring Dynamic Mode Decomposition with us, and we will see you in the next computational mechanics visual guide.

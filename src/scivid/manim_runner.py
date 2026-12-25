@@ -402,6 +402,11 @@ def _build_scene_classes():
             self._ambient_active = False
             return super().stop_ambient_camera_rotation(about=about)
 
+        def get_moving_mobjects(self, *animations):
+            if getattr(self, "_ambient_active", False) or len(self.updaters) > 0:
+                return self.get_mobject_family_members()
+            return super().get_moving_mobjects(*animations)
+
         def beat_window(self, idx, total_beats=4):
             if 0 <= int(idx) < len(self.beats):
                 row = self.beats[int(idx)]
@@ -417,7 +422,7 @@ def _build_scene_classes():
             if animations:
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt, frozen_frame=(not self._ambient_active))
+                self.wait(dt, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
             self._used_s += dt
             return dt
 
@@ -433,12 +438,12 @@ def _build_scene_classes():
                     rem = dt - anim_dt
                     min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
                     if rem >= min_frame_s:
-                        self.wait(rem, frozen_frame=(not self._ambient_active))
+                        self.wait(rem, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
                         self._used_s += rem
                     return dt
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt, frozen_frame=(not self._ambient_active))
+                self.wait(dt, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
             self._used_s += dt
             return dt
 
@@ -496,7 +501,7 @@ def _build_scene_classes():
             remain = self.cue_seconds() - self._used_s
             min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
             if remain >= min_frame_s:
-                self.wait(remain, frozen_frame=(not self._ambient_active))
+                self.wait(remain, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
                 self._used_s += remain
             return remain
 
@@ -523,6 +528,11 @@ def _build_scene_classes():
             self._ambient_active = False
             return super().stop_ambient_camera_rotation(about=about)
 
+        def get_moving_mobjects(self, *animations):
+            if getattr(self, "_ambient_active", False) or len(self.updaters) > 0:
+                return self.get_mobject_family_members()
+            return super().get_moving_mobjects(*animations)
+
         def beat_window(self, idx, total_beats=4):
             if 0 <= int(idx) < len(self.beats):
                 row = self.beats[int(idx)]
@@ -538,7 +548,7 @@ def _build_scene_classes():
             if animations:
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt, frozen_frame=(not self._ambient_active))
+                self.wait(dt, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
             self._used_s += dt
             return dt
 
@@ -554,12 +564,12 @@ def _build_scene_classes():
                     rem = dt - anim_dt
                     min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
                     if rem >= min_frame_s:
-                        self.wait(rem, frozen_frame=(not self._ambient_active))
+                        self.wait(rem, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
                         self._used_s += rem
                     return dt
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt, frozen_frame=(not self._ambient_active))
+                self.wait(dt, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
             self._used_s += dt
             return dt
 
@@ -617,7 +627,7 @@ def _build_scene_classes():
             remain = self.cue_seconds() - self._used_s
             min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
             if remain >= min_frame_s:
-                self.wait(remain, frozen_frame=(not self._ambient_active))
+                self.wait(remain, frozen_frame=(not (self._ambient_active or bool(self.updaters))))
                 self._used_s += remain
             return remain
 

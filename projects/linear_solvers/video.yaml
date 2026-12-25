@@ -1,0 +1,523 @@
+slug: linear_solvers
+title: How Linear Solvers Work at Scale
+youtube_title: How Linear Solvers Work at Scale (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to numerical linear solvers for Ax = b, from 3D energy bowls, SVD conditioning, and direct factorizations to sparse storage, fill-reducing reorderings, smoothers, Krylov methods, preconditioning, incomplete LU, 3D multigrid V-cycles, Additive Schwarz, and PETSc solver composition.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/linear-solvers/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_solving_ax_b_3d
+    kind: manim_3d
+    title: Solving Ax equals b at scale
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Giant systems need the right linear solver
+    equation: 'Ax = b, \quad \phi(x) = \tfrac{1}{2}x^T A x - b^T x'
+    manim_scene: scenes/ls_part1_direct_sparse.py:SolvingAxBScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring how computers solve A times x equals b when the number of unknowns, n, grows from dozens to millions.
+      - speaker: co_author
+        text: Almost every heat, fluid, or solid simulation ends at that linear equation, where matrix A links all unknowns in vector x to load b.
+      - speaker: host
+        text: For a symmetric positive definite matrix A, solving A times x equals b is the exact same task as reaching the bottom of a bowl.
+      - speaker: co_author
+        text: Look inside our three-dimensional cube, where vertical height plots quadratic energy phi of x equal to one half x transpose A x minus b transpose x.
+      - speaker: host
+        text: At the lowest point x star of this smooth bowl, gradient nabla phi, equal to A x star minus b, hits zero, giving our exact solution.
+      - speaker: host
+        text: Notice how unequal stretching bends the bowl into a narrow valley, which makes simple steepest descent bounce back and forth across the steep walls.
+      - speaker: co_author
+        text: Watch that coral steepest descent path zigzag step after step, wasting motion sideways while crawling slowly down the narrow canyon floor.
+      - speaker: host
+        text: Now launch Conjugate Gradient from the exact same starting spot x zero inside the same bowl and watch what happens in two crisp moves.
+      - speaker: co_author
+        text: It glides straight to the bottom x star with zero wasted bounce, showing how choosing the right solver changes work by a huge factor.
+      - speaker: co_author
+        text: As system size n and nonzero count nnz climb into the millions, picking the right algorithm depends on sparsity, symmetry, and matrix sensitivity.
+      - speaker: host
+        text: We will build through four connected stages, from direct factors and sparse graphs to iterative Krylov loops and multilevel preconditioners.
+      - speaker: co_author
+        text: Before choosing any solver, we first have to check how sensitive A times x equals b is to tiny noise in the data.
+
+  - id: s02_svd_and_conditioning_3d
+    kind: manim_3d
+    title: Singular values and conditioning in 3D
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Singular values measure how errors grow
+    equation: 'A = U\Sigma V^T, \quad \kappa_2(A) = \frac{\sigma_1}{\sigma_n}'
+    manim_scene: scenes/ls_part1_direct_sparse.py:SvdConditioningScene
+    beats:
+      - speaker: host
+        text: Why can two linear systems of the exact same size behave completely differently when tiny rounding noise enters the right-hand side vector b?
+      - speaker: co_author
+        text: The singular value decomposition writes any matrix A as U Sigma V transpose, splitting its action into an orthogonal turn, a stretch, and an orthogonal turn.
+      - speaker: host
+        text: Look inside our three-dimensional cube, starting with a smooth unit sphere holding every input vector of length one pointing in every direction.
+      - speaker: host
+        text: V turns inputs, diagonal matrix Sigma holds nonnegative stretch factors sigma one through sigma n, all positive when A is invertible, and U turns the output.
+      - speaker: co_author
+        text: Watch matrix A map that round unit sphere into a stretched three-dimensional ellipsoid whose semi-axes have lengths sigma one, sigma two, and sigma three.
+      - speaker: host
+        text: The longest axis sigma one shows the biggest stretch A can give, while the shortest axis sigma three shows how hard A squashes one direction.
+      - speaker: co_author
+        text: Dividing largest stretch sigma one by smallest stretch sigma n defines the two-norm condition number, written kappa two of A.
+      - speaker: co_author
+        text: When a small shift delta b hits the short axis, solving backward divides by tiny sigma n and stretches error delta x by a huge factor.
+      - speaker: host
+        text: That gives this bound, where relative error norm delta x over norm x can grow up to kappa two times norm delta b over norm b.
+      - speaker: co_author
+        text: In double precision with sixteen digits, a condition number near ten to the eighth can wipe out roughly eight digits of accuracy right away.
+      - speaker: host
+        text: To tame noise, Tikhonov regularization adds lambda that damps each singular mode u sub i, v sub i below lambda and keeps x sub lambda calm.
+      - speaker: co_author
+        text: Once we check conditioning and know our dense system is safe, our next step is solving small dense problems exactly with direct factorizations.
+
+  - id: s03_lu_cholesky_qr
+    kind: manim_2d
+    title: LU, Cholesky, and QR direct factorizations
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Direct factors split dense matrices fast
+    equation: 'PA = LU, \quad A = LL^T, \quad A = QR'
+    manim_scene: scenes/ls_part1_direct_sparse.py:LuCholeskyQrScene
+    beats:
+      - speaker: host
+        text: For small dense matrices up to a few thousand unknowns, direct factorizations split A into simple triangular or orthogonal pieces that solve right away.
+      - speaker: co_author
+        text: Gaussian elimination builds lower L and upper U in two thirds n cubed flops, then solves any new load b in two n squared steps.
+      - speaker: host
+        text: Wait, what goes wrong if elimination hits a tiny diagonal pivot near zero and divides rows below by that tiny number?
+      - speaker: co_author
+        text: Huge multipliers blow up working entries, raising growth factor rho sub n and flooding the computed factors with floating-point rounding error.
+      - speaker: co_author
+        text: Partial pivoting swaps the biggest entry by size on or below the diagonal into the pivot spot, recording every row swap inside permutation matrix P.
+      - speaker: host
+        text: When P A equals L U, every multiplier L sub i j has size at most one, keeping backward error near epsilon sub mach in practice.
+      - speaker: co_author
+        text: Now suppose matrix A is symmetric and positive definite, meaning A equals A transpose and x transpose A x stays strictly positive for nonzero x.
+      - speaker: host
+        text: Cholesky uses that symmetry to factor A into L times L transpose with half the flops, one third n cubed, and half the memory.
+      - speaker: host
+        text: Cholesky pivots stay positive with no swaps, while general symmetric matrices use root-free L D L transpose with diagonal D, adding pivoting when zero pivots appear.
+      - speaker: co_author
+        text: For least squares, QR writes A as orthonormal columns Q times upper triangular R, built by Householder mirror H from identity I and normal vector v.
+      - speaker: host
+        text: On the chart, Householder keeps Frobenius error Q transpose Q minus I near machine epsilon, while modified Gram-Schmidt beats classical Gram-Schmidt, which drifts fast.
+      - speaker: co_author
+        text: Direct dense methods shine on small full blocks, until large mesh problems make dense n squared memory impossible and force us to store only nonzeros.
+
+  - id: s04_sparse_formats_fillin
+    kind: manim_2d
+    title: Sparse storage formats and elimination fill-in
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Sparse storage avoids zeros but fill grows
+    equation: '\mathrm{Fill} = \frac{\mathrm{nnz}(L+U)}{\mathrm{nnz}(A)}, \quad I_{\mathrm{SpMV}} < 0.17'
+    manim_scene: scenes/ls_part1_direct_sparse.py:SparseFormatsFillinScene
+    beats:
+      - speaker: host
+        text: Picture a finite element or finite difference mesh with one million unknowns, where each grid node couples only to its few close neighbors.
+      - speaker: co_author
+        text: Storing a full one-million-by-one-million dense table would need eight terabytes of memory, even though ninety-nine point nine nine percent of entries are zero.
+      - speaker: host
+        text: Compressed Sparse Row format, called CSR, skips every zero and packs only the nnz nonzero entries into three short flat arrays.
+      - speaker: host
+        text: Array val holds the nonzero numbers, col index stores each column position, and row pointer marks where each row starts inside those arrays.
+      - speaker: co_author
+        text: That drops storage from n squared down to order nnz plus n, while Compressed Sparse Column stores columns the same way for fast column sweeps.
+      - speaker: host
+        text: Each sparse product does two flops per nonzero while moving twelve bytes per nonzero plus twenty bytes per row for pointers and vectors.
+      - speaker: co_author
+        text: That puts the sparse matvec intensity, I S-P-M-V, below zero point one seven flops per byte, so memory speed sets the pace.
+      - speaker: host
+        text: Now comes a classic surprise when we try running LU elimination directly on a sparse matrix stored in CSR form.
+      - speaker: co_author
+        text: Think of the nonzero pattern as a graph where each node v sub k links to its active neighbor set during elimination.
+      - speaker: co_author
+        text: Watch our arrow matrix pattern when we eliminate the hub first. Linking every pair of its neighbors floods the matrix with fill-in.
+      - speaker: host
+        text: Flip that order to eliminate outer leaves first and fill ratio nnz of L plus U over nnz of A stays at one.
+
+  - id: s05_fill_reducing_reordering
+    kind: manim_2d
+    title: Fill-reducing matrix reorderings
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Graph orderings shrink sparse elimination fill
+    equation: '(P A P^T)(P x) = P b, \quad \mathrm{nnz}(L)_{\mathrm{ND,2D}} = \mathcal{O}(n \log n)'
+    manim_scene: scenes/ls_part1_direct_sparse.py:FillReducingReorderingScene
+    beats:
+      - speaker: co_author
+        text: Changing the elimination order on a symmetric sparse matrix simply renumbers both rows and columns together using permutation matrix P.
+      - speaker: host
+        text: We rewrite A times x equals b as P A P transpose times P x equals P b, keeping symmetry and positive definiteness unchanged.
+      - speaker: co_author
+        text: Start with a two-dimensional grid mesh numbered line by line in natural row order, where every row links to nodes one full grid row away.
+      - speaker: host
+        text: Run sparse factorization on that natural ordering and look at the factor pattern on screen, where fill-in floods the entire band between the outer diagonals.
+      - speaker: host
+        text: Half-bandwidth beta of A measures how far nonzeros sit from the diagonal, taking the biggest gap between row i and column j across nonzero entries.
+      - speaker: co_author
+        text: Reverse Cuthill-McKee, or RCM, walks the graph out from a corner in breadth-first layers, then reverses order to pull nonzeros near the diagonal.
+      - speaker: host
+        text: Watch RCM squeeze half-bandwidth beta sharply narrower, trimming both factor storage and work on long thin meshes right away.
+      - speaker: co_author
+        text: For large two-dimensional grids, Nested Dissection cuts the mesh along a thin middle separator line and numbers separator nodes last.
+      - speaker: co_author
+        text: Because both halves stay uncoupled until the end, they factor in parallel with zero cross-fill, dropping factor memory to order n log n.
+      - speaker: host
+        text: But move to a huge three-dimensional solid mesh and even Nested Dissection still grows like n to the four thirds memory and n squared flops.
+      - speaker: co_author
+        text: When three-dimensional fill-in outgrows computer memory, we drop direct factors altogether and solve A times x equals b with factor-free iterative loops.
+
+  - id: s06_stationary_smoothers
+    kind: manim_2d
+    title: Stationary splittings and high-frequency smoothers
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Smoothers damp jagged waves but miss smooth ones
+    equation: 'A = M - N, \quad x^{(k+1)} = G x^{(k)} + M^{-1}b, \quad \rho(G) < 1'
+    manim_scene: scenes/ls_part2_krylov.py:StationarySmoothersScene
+    beats:
+      - speaker: host
+        text: Iterative solvers skip factoring A completely, starting from a guess x zero and refining x at sweep k using only cheap sparse products.
+      - speaker: co_author
+        text: Splitting A as M minus N updates x at step k plus one to G x plus M inverse b, where G equals M inverse N.
+      - speaker: host
+        text: Each sweep multiplies error by G, so error shrinks to zero from any start whenever spectral radius rho of G stays below one.
+      - speaker: co_author
+        text: Splitting A into diagonal D, strictly lower L, and strictly upper U gives our two classic choices right away.
+      - speaker: co_author
+        text: Jacobi uses diagonal D so every node updates in parallel, while Gauss-Seidel uses D plus L to plug in fresh values right away.
+      - speaker: host
+        text: Adding relaxation weight omega lets Successive Over-Relaxation push updates slightly farther, cutting sweeps when omega sits near its tuned sweet spot.
+      - speaker: co_author
+        text: Now watch what happens when we feed a mixed jagged and smooth error wave into damped Jacobi on a one-dimensional bar.
+      - speaker: host
+        text: After just a few sweeps, every sharp high-frequency tooth melts away almost instantly because each node averages right against its immediate neighbors.
+      - speaker: co_author
+        text: Look closely at what stays behind. The broad smooth low-frequency arch barely moves because neighbor averages spread global updates one grid cell per sweep.
+      - speaker: host
+        text: That makes stationary methods too slow as standalone solvers on fine meshes, while making them great high-frequency smoothers for multigrid later.
+      - speaker: co_author
+        text: To kill smooth and rough errors together without waiting on slow neighbor sweeps, we search for the best polynomial combinations inside a Krylov subspace.
+
+  - id: s07_conjugate_gradient
+    kind: manim_2d
+    title: Conjugate Gradient and Krylov subspaces
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Conjugate directions step straight to the minimum
+    equation: '\frac{\|e_k\|_A}{\|e_0\|_A} \le 2\left(\frac{\sqrt{\kappa_2(A)} - 1}{\sqrt{\kappa_2(A)} + 1}\right)^k'
+    manim_scene: scenes/ls_part2_krylov.py:ConjugateGradientScene
+    beats:
+      - speaker: host
+        text: Starting from residual r zero equal to b minus A x zero, each multiply by A adds a fresh direction to Krylov subspace K sub k.
+      - speaker: co_author
+        text: That subspace spans r zero, A r zero, up to A to k minus one times r zero using one matrix-vector product per step.
+      - speaker: host
+        text: On SPD A, Conjugate Gradient picks x sub k minimizing the A-energy norm of error e sub k equal to x sub k minus x star.
+      - speaker: host
+        text: Remember how steepest descent bounced across our narrow valley. Conjugate Gradient stops that bounce by picking search directions p sub k that are A-conjugate.
+      - speaker: co_author
+        text: A-conjugacy means p sub i transpose A times p sub j equals zero for different indices, so new steps never undo earlier progress.
+      - speaker: host
+        text: Each loop forms A times p sub k, step alpha sub k, and beta sub k, as new over old r transpose r, keeping directions A-conjugate.
+      - speaker: co_author
+        text: Best of all, symmetry collapses the whole history into a short three-term rule holding only four vectors in memory regardless of step count k.
+      - speaker: host
+        text: Chebyshev theory bounds energy error after k steps by two times the k-th power of square root kappa minus one over square root kappa plus one.
+      - speaker: co_author
+        text: Look at the convergence chart on screen for our stretched SPD matrix. Steepest descent crawls down the valley while CG dives straight to our target tolerance.
+      - speaker: co_author
+        text: That square-root scaling cuts iteration count from order kappa down to order square root kappa, and clustered eigenvalues make CG converge even faster.
+      - speaker: host
+        text: Still, Conjugate Gradient strictly needs A to be symmetric and positive definite, because any downward bend breaks step length alpha sub k.
+      - speaker: co_author
+        text: What happens when fluid flow or convection makes matrix A nonsymmetric? That leads us straight to Arnoldi orthogonalization and GMRES.
+
+  - id: s08_gmres_arnoldi
+    kind: manim_2d
+    title: GMRES, Arnoldi basis, and restarts
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Arnoldi shrinks nonsymmetric residuals step by step
+    equation: 'A Q_k = Q_{k+1} \bar{H}_k, \quad x_k = \arg\min_{x \in x_0 + \mathcal{K}_k} \|b - Ax\|_2'
+    manim_scene: scenes/ls_part2_krylov.py:GmresArnoldiScene
+    beats:
+      - speaker: host
+        text: When transport or nonsymmetric couplings make A differ from A transpose, there is no symmetric energy bowl left for Conjugate Gradient to minimize.
+      - speaker: co_author
+        text: Generalized Minimal Residual, or GMRES, replaces the energy norm with the plain Euclidean residual norm of b minus A x over the exact same Krylov subspace.
+      - speaker: co_author
+        text: To keep Krylov vectors well-conditioned, Arnoldi steps apply modified Gram-Schmidt against every earlier vector, building orthonormal basis columns Q sub k.
+      - speaker: host
+        text: Those projections fill upper Hessenberg matrix H bar sub k, following A Q sub k equals Q sub k plus one H bar sub k.
+      - speaker: co_author
+        text: Because columns of Q sub k plus one stay orthonormal, minimizing the giant residual shrinks to one tiny least-squares solve on H bar sub k.
+      - speaker: host
+        text: Finding y sub k sets x sub k to x zero plus Q sub k y sub k, so residual norm r sub k never grows.
+      - speaker: co_author
+        text: Watch that steady descent on our nonsymmetric matrix A equal to symmetric part A sub sym plus skew weight gamma times skew-symmetric S.
+      - speaker: host
+        text: Wait, if Arnoldi must save and orthogonalize against every earlier basis vector, what happens when a hard problem takes hundreds of steps?
+      - speaker: host
+        text: Both vector storage, scaling like k times n, and orthogonalization work, scaling like k squared times n, climb quickly until memory runs dry.
+      - speaker: co_author
+        text: Restarted GMRES of m pauses every m steps, setting the new start x zero to the latest guess, and starting a fresh Krylov space.
+      - speaker: host
+        text: Look at the plotted curves on screen. Small restart windows like m equal to five or twelve can stall when strong skew-symmetry spreads complex eigenvalues wide.
+      - speaker: co_author
+        text: Can we keep constant memory without throwing away the Krylov history every m steps? Two short-recurrence solvers answer that next.
+
+  - id: s09_minres_and_bicgstab
+    kind: manim_2d
+    title: MINRES and BiCGSTAB short recurrences
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Short recurrences save memory on hard matrices
+    equation: 'A Q_k = Q_{k+1}\bar{T}_k, \quad r_k = \psi_k(A)\,\phi_k(A)\,r_0'
+    manim_scene: scenes/ls_part2_krylov.py:MinresBicgstabScene
+    beats:
+      - speaker: host
+        text: Two important matrix classes let us drop GMRES's growing basis while staying fast in fixed memory, starting with symmetric indefinite saddle-point systems.
+      - speaker: co_author
+        text: In incompressible fluid flow or constrained mechanics, block matrix A joins positive definite block K with constraint coupling B and a zero bottom-right block.
+      - speaker: host
+        text: That matrix stays symmetric, but its eigenvalues sit on both sides of zero with negative lambda min below zero and positive lambda max above zero.
+      - speaker: co_author
+        text: Conjugate Gradient fails right away on that indefinite spectrum whenever p transpose A p hits zero or flips negative.
+      - speaker: host
+        text: Because A equals A transpose, upper Hessenberg matrix H bar sub k collapses into symmetric tridiagonal matrix T bar sub k with three nonzero bands.
+      - speaker: host
+        text: Minimal Residual, or MINRES, runs that three-term Lanczos loop to minimize residual norm b minus A x steadily while storing only five work vectors forever.
+      - speaker: co_author
+        text: Now switch to a general nonsymmetric matrix where symmetry is gone, but GMRES basis storage is still too heavy for available memory.
+      - speaker: host
+        text: BiCGSTAB keeps fixed six-vector memory by pairing polynomial phi sub k against shadow residual r tilde zero with degree-one stabilizer psi sub k.
+      - speaker: co_author
+        text: Each step builds residual s sub k, then picks omega sub k minimizing s sub k minus omega times A times s sub k with two sparse products.
+      - speaker: co_author
+        text: Watch the real curves on screen. MINRES drops smoothly on our saddle matrix while BiCGSTAB dives fast on the nonsymmetric system with brief bumps.
+      - speaker: host
+        text: Notice one shared catch across all four Krylov methods. When eigenvalues spread wide, every bare Krylov loop still takes too many steps.
+      - speaker: co_author
+        text: To cut hundreds of slow Krylov steps down to a handful, we reshape the eigenvalue spectrum itself with preconditioning.
+
+  - id: s10_preconditioning_spectrum
+    kind: manim_2d
+    title: Preconditioning and eigenvalue clustering
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Preconditioners cluster eigenvalues tightly around one
+    equation: 'M^{-1}Ax = M^{-1}b, \quad AM^{-1}y = b, \quad \Lambda(M^{-1}A) \approx \{1\}'
+    manim_scene: scenes/ls_part2_krylov.py:PreconditioningSpectrumScene
+    beats:
+      - speaker: host
+        text: Think of preconditioning as giving our Krylov solver a fresh set of glasses so a badly stretched matrix looks close to the calm identity matrix.
+      - speaker: co_author
+        text: We pick an easy-to-apply operator M inverse that roughly mimics A inverse, turning A times x equals b into a system with the exact same answer.
+      - speaker: host
+        text: Left preconditioning multiplies on the left to solve M inverse A x equals M inverse b, shifting every Krylov step into preconditioned residual space.
+      - speaker: host
+        text: Right preconditioning solves A M inverse y equals b for helper vector y, then gets x equal to M inverse y at the end.
+      - speaker: co_author
+        text: Both sides share eigenvalue set Lambda of M inverse A, but right preconditioning keeps the stopping norm equal to true residual b minus A x.
+      - speaker: host
+        text: Even better, right preconditioning lets the inner operator M inverse change slightly on every step, which powers flexible GMRES.
+      - speaker: co_author
+        text: Watch our computed real and imaginary eigenvalue plane on screen. Before preconditioning, the eigenvalues of our discrete PDE matrix scatter widely across the real axis.
+      - speaker: host
+        text: Now apply our preconditioner M inverse and watch those scattered dots rush inward and pack tightly around the single point at one comma zero.
+      - speaker: co_author
+        text: Remember that a Krylov method stops once a low-degree polynomial kills every eigenvalue cluster, so tight clustering around one slashes step counts sharply.
+      - speaker: host
+        text: Every good preconditioner balances two competing goals, staying cheap to build and apply while compressing the spectrum as tightly as possible.
+      - speaker: co_author
+        text: Our first practical way to build M inverse straight from the entries of A is Incomplete LU and Incomplete Cholesky factorization.
+
+  - id: s11_ilu_and_icc
+    kind: manim_2d
+    title: Incomplete LU and Incomplete Cholesky
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Incomplete factors keep sparsity and slash steps
+    equation: 'A = \tilde{L}\tilde{U} + R, \quad \ell(i,j) \le k'
+    manim_scene: scenes/ls_part3_precond_multigrid.py:IluAndIccScene
+    beats:
+      - speaker: host
+        text: Earlier we saw that exact sparse LU creates heavy fill-in on big meshes. What if we run elimination and simply throw away the new fill-in entries?
+      - speaker: co_author
+        text: That simple idea builds Incomplete LU, writing A as sparse approximate factors L tilde times U tilde plus a small dropped remainder matrix R.
+      - speaker: host
+        text: Zero-fill ILU zero keeps only original nonzeros of A, so applying M inverse equals U tilde inverse L tilde inverse needs zero extra fill memory.
+      - speaker: co_author
+        text: For a stronger preconditioner, level-of-fill ILU of k tracks fill depth l of i, j starting at zero on original nonzeros and infinity on zeros.
+      - speaker: co_author
+        text: Each pivot m sets l to the smaller of itself or l of i, m plus l of m, j plus one, keeping entries up to k.
+      - speaker: host
+        text: Compare the sparsity patterns on screen. Original matrix A and ILU zero share the same dots, while ILU one adds one thin extra band.
+      - speaker: co_author
+        text: When matrix A is symmetric positive definite, Incomplete Cholesky, or ICC, stores only one lower triangular factor L tilde so M stays SPD for Conjugate Gradient.
+      - speaker: host
+        text: Look at our real GMRES convergence plot on a two-dimensional advection-diffusion grid comparing no preconditioner, diagonal Jacobi, and zero-fill ILU zero.
+      - speaker: co_author
+        text: ILU zero cuts Krylov steps sharply compared to bare GMRES and diagonal scaling, making it a strong default black-box choice across many engineering codes.
+      - speaker: host
+        text: One big limit shows up on fine meshes. Because ILU couples mostly nearby cells, iteration counts slowly climb as grid size n grows.
+      - speaker: co_author
+        text: To get truly flat, mesh-independent iteration counts at linear order n work, we must attack coarse global errors directly with Multigrid.
+
+  - id: s12_multigrid_vcycle_3d
+    kind: manim_3d
+    title: Multigrid V-cycle hierarchy in 3D
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Multigrid mixes fine and coarse grid solves
+    equation: 'r_c = R(b - Ax), \quad A_c e_c = r_c, \quad x \leftarrow x + P e_c'
+    manim_scene: scenes/ls_part3_precond_multigrid.py:MultigridVcycleScene
+    beats:
+      - speaker: host
+        text: Remember our stationary smoother puzzle from earlier? Damped Jacobi kills jagged high-frequency error fast, while broad smooth error waves refuse to shrink.
+      - speaker: co_author
+        text: Multigrid turns that flaw into a superpower with one geometric insight. A smooth wave on a fine mesh looks jagged and high-frequency on a coarser mesh.
+      - speaker: host
+        text: Look inside our three-dimensional cube showing three layered mesh levels, from the dense fine grid below up to the tiny coarse grid above.
+      - speaker: host
+        text: First, two quick pre-smoothing sweeps on the fine grid wipe out jagged errors, leaving behind a calm smooth residual b minus A x.
+      - speaker: co_author
+        text: Next, restriction operator R averages that fine residual onto the coarse grid, forming coarse load r sub c equal to R times b minus A x.
+      - speaker: host
+        text: On that coarse grid, Galerkin matrix A sub c equals R A P using prolongation map P, staying symmetric positive definite whenever R equals P transpose.
+      - speaker: co_author
+        text: At the tiny top grid, we solve matrix A sub c times e sub c equals r sub c directly for coarse error e sub c.
+      - speaker: co_author
+        text: Then prolongation operator P interpolates coarse correction e sub c down onto each finer grid, setting x to x plus P e sub c with post-smoothing.
+      - speaker: host
+        text: Walking from fine to coarse and back traces a Multigrid V-cycle, damping every error wavelength from grid scale to domain scale together.
+      - speaker: co_author
+        text: Because coarser grids shrink by c, V-cycle work W sub V stays at most fine-grid work W sub zero over one minus c, still order n.
+      - speaker: host
+        text: Watch our real scaling plot on the right from fifteen to two hundred fifty-five unknowns. While CG climbs fast, V-cycle iterations stay flat.
+      - speaker: co_author
+        text: Multigrid gives linear order n scaling across meshes. Next, how do we split huge domains across hundreds of parallel processors at once?
+
+  - id: s13_additive_schwarz_domain
+    kind: manim_2d
+    title: Additive Schwarz domain decomposition
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Overlapping blocks scale across parallel processors
+    equation: 'M_{\mathrm{ASM}}^{-1} = \sum_{s=1}^{P} R_s^T A_s^{-1} R_s, \quad \kappa \le C\left(1 + \frac{H}{\delta}\right)'
+    manim_scene: scenes/ls_part3_precond_multigrid.py:AdditiveSchwarzScene
+    beats:
+      - speaker: host
+        text: On a distributed supercomputer, one giant sparse matrix gets split across P parallel processors, each owning one subdomain patch Omega sub s of width H.
+      - speaker: co_author
+        text: If every processor solves only its own isolated block with zero overlap, called Block Jacobi, boundary errors get stuck along the seams between processors.
+      - speaker: host
+        text: Additive Schwarz, written ASM, fixes seam lag by widening each subdomain Omega sub s out by an overlap halo of width delta into neighboring patches.
+      - speaker: co_author
+        text: Restriction R sub s pulls residual entries inside patch s, and block A sub s equals R sub s times A times R sub s transpose.
+      - speaker: host
+        text: Now every processor applies its own block inverse A sub s inverse in parallel, using fast LU or ILU inside each patch.
+      - speaker: host
+        text: Prolongation R sub s transpose sums all P patch updates together, forming preconditioner M sub ASM inverse as the sum over s from one to P.
+      - speaker: co_author
+        text: Look at our real convergence plot on screen. Adding one or two layers of overlap halo delta cuts Krylov steps sharply past zero-overlap Block Jacobi.
+      - speaker: host
+        text: As processor count P keeps rising, updates still cross only one patch per step unless we add one small global coarse solve.
+      - speaker: co_author
+        text: Coupling overlapping Schwarz blocks with a coarse space forms two-level ASM, bounding condition number kappa by mesh-independent constant C times one plus H over delta.
+      - speaker: host
+        text: That bound depends only on the geometric overlap ratio H over delta, keeping iteration counts steady even as both mesh size and processor count grow together.
+      - speaker: co_author
+        text: Now that we have every Krylov solver and preconditioner in hand, let us combine them inside PETSc across real PDE matrix classes.
+
+  - id: s14_petsc_composer_tradeoffs
+    kind: manim_2d
+    title: Composing Krylov and preconditioners in PETSc
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Match outer Krylov methods to inner preconditioners
+    equation: '\texttt{Mat} + \texttt{KSP} + \texttt{PC} \;\Longrightarrow\; M^{-1}Ax = M^{-1}b'
+    manim_scene: scenes/ls_part3_precond_multigrid.py:PetscComposerTradeoffsScene
+    beats:
+      - speaker: host
+        text: Modern scientific libraries like PETSc separate every linear solve into three swappable building blocks, matrix Mat, Krylov solver KSP, and preconditioner PC.
+      - speaker: co_author
+        text: Because those three layers stay separate, engineers can swap solvers and preconditioners from command-line flags at runtime without touching or recompiling application physics code.
+      - speaker: co_author
+        text: Still, mathematical structure sets which KSP and PC pairs actually work together, so checking symmetry, definiteness, and parallel layout comes first.
+      - speaker: host
+        text: Take our first benchmark class, a symmetric positive definite Poisson heat matrix. Here Conjugate Gradient pairs naturally with symmetric Incomplete Cholesky or Multigrid.
+      - speaker: co_author
+        text: Watch our real computed iteration bars on screen, where pairing CG with ICC or Multigrid slashes step count compared to unpreconditioned CG.
+      - speaker: host
+        text: Move to our second benchmark class, a symmetric indefinite saddle-point Stokes matrix with both negative and positive eigenvalues.
+      - speaker: co_author
+        text: Because CG can break down on negative eigenvalues, we switch KSP to MINRES and keep preconditioner PC strictly symmetric positive definite for three-term Lanczos.
+      - speaker: host
+        text: Finally, take our third benchmark class, a nonsymmetric advection-diffusion transport matrix where flow breaks matrix symmetry completely.
+      - speaker: co_author
+        text: Here right-preconditioned GMRES or low-memory BiCGSTAB pairs with ILU on one node or parallel Additive Schwarz across distributed MPI ranks.
+      - speaker: host
+        text: Notice how one simple check on matrix structure first maps every real PDE problem straight to a proven KSP and PC recipe.
+      - speaker: co_author
+        text: Let us zoom back out to compare scaling across all four solver families and tie the entire linear solver roadmap together.
+
+  - id: s15_solver_roadmap_recap
+    kind: manim_2d
+    title: Four-stage linear solvers roadmap
+    duration_s: 74.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Four stages guide every linear solver choice
+    equation: ""
+    manim_scene: scenes/ls_part3_precond_multigrid.py:SolverRoadmapRecapScene
+    beats:
+      - speaker: host
+        text: Stepping back over the full landscape, this log-log scaling chart compares operation cost from small dense blocks up to million-unknown PDE grids.
+      - speaker: co_author
+        text: Dense direct scales like n cubed, sparse three-dimensional direct like n squared, bare Krylov like n to the four thirds, and Multigrid reaches linear order n.
+      - speaker: host
+        text: Every linear solver choice we built fits into four connected stages guiding you from raw matrix checks to scalable parallel solves.
+      - speaker: host
+        text: In stage one, we checked sensitivity through singular values and condition number kappa two, then factored dense systems with pivoted LU, half-cost Cholesky, and orthogonal QR.
+      - speaker: co_author
+        text: In stage two, we moved to compressed sparse row storage, watched hub elimination create heavy fill-in, and tamed fill using RCM and Nested Dissection reorderings.
+      - speaker: host
+        text: In stage three, we switched to factor-free iterative solvers, seeing smoothers damp jagged waves before speeding up across Krylov spaces with CG, GMRES, MINRES, and BiCGSTAB.
+      - speaker: co_author
+        text: In stage four, we clustered eigenvalues near one using ILU, Incomplete Cholesky, Multigrid V-cycles, and overlapping Additive Schwarz composed inside PETSc.
+      - speaker: co_author
+        text: Seeing these algorithms respond as you drag condition numbers, switch fill levels, or compose PETSc flags makes every trade-off click right away.
+      - speaker: host
+        text: All hands-on labs in the twenty-slide Linear Solvers studio and the open-source code behind this video are linked in the description below.
+      - speaker: co_author
+        text: Thanks for walking through linear solvers at scale with us, and we will see you in the next computational methods guide.
