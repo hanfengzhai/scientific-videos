@@ -1,0 +1,454 @@
+slug: fdm_fvm_fem
+title: FDM vs. FVM vs. FEM Unified Comparison
+youtube_title: FDM vs. FVM vs. FEM Explained Visually (One PDE, Three Methods)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual comparison of finite differences, finite volumes, and finite elements on one shared balance equation, from point stencils, cell fluxes, and hat functions to smooth-grid exact match, curved holes, material jumps, nonlinear shocks, convergence rates, and a side-by-side three-dimensional arena.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/fdm-fvm-fem/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_three_lenses_3d
+    kind: manim_3d
+    title: Three ways to cut one shape
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Three methods split one shape differently
+    equation: -\nabla \cdot (k \nabla u) = f
+    manim_scene: scenes/cmp_part1_three_views.py:ThreeLenses3DScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are comparing the big three numerical PDE methods side by side, starting with this curved metal plate with a round center hole.
+      - speaker: co_author
+        text: Across that plate, steady heat flow or porous flow follows one classic balance law, minus divergence of k times gradient of u equals source load f.
+      - speaker: host
+        text: Here u is the unknown field like temperature, k measures how easily the material passes flow, and f is any heat or load added inside the plate.
+      - speaker: host
+        text: The triangle symbol nabla collects the slopes of u in each space direction, while nabla dot measures net flow leaving each spot, and computers need a finite mesh to solve it.
+      - speaker: co_author
+        text: Our first lens is the finite difference method, or FDM, which lays a regular square grid of points right over the shape.
+      - speaker: host
+        text: FDM tracks the unknown field only at those evenly spaced grid dots and swaps every derivative for simple differences between neighbor dots.
+      - speaker: co_author
+        text: Our second lens is the finite volume method, or FVM, which cuts the plate into small control boxes and tracks the average inside each box.
+      - speaker: co_author
+        text: Because each wall is shared by two boxes, every bit of flow leaving one box enters its neighbor with zero leak.
+      - speaker: host
+        text: Our third lens is the finite element method, or FEM, which covers the curved plate with fitted triangles that hug the round hole tightly.
+      - speaker: co_author
+        text: FEM blends simple local shape functions across those fitted triangles using an energy integral over the whole part.
+      - speaker: host
+        text: Points for FDM, boxes for FVM, and fitted elements for FEM all solve the exact same physical law, raising one clear question.
+      - speaker: co_author
+        text: When do these three methods agree, when do they split apart, and how do we choose the right one for a real problem?
+      - speaker: host
+        text: To make every test completely fair, let us shrink down to one shared one-dimensional bar and solve the exact same equation three ways.
+
+  - id: s02_shared_model_bvp
+    kind: manim_2d
+    title: One shared bar problem for all three
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: One balance law has three math views
+    equation: -\frac{d}{dx}\!\left(k \frac{du}{dx}\right) = f(x)
+    manim_scene: scenes/cmp_part1_three_views.py:SharedModelBvpScene
+    beats:
+      - speaker: co_author
+        text: Here is our shared bar along position x from zero to length L, with fixed values u of zero and u of L at both ends.
+      - speaker: host
+        text: For pure conduction, the steady balance equation says minus the derivative of k times d u over d x, written as u prime, equals source f of x along the bar.
+      - speaker: co_author
+        text: Here u of x is temperature, u prime or d u over d x is its slope, k is conductivity, and f of x is heat added along the bar.
+      - speaker: host
+        text: Turning on steady flow speed a combines flow and diffusion into total flux q equal to a times u minus k times u prime, so its change d q over d x equals source f.
+      - speaker: host
+        text: The dimensionless Peclet number Pe equals a times L divided by k, comparing how hard flow pushes against how fast diffusion spreads things smooth.
+      - speaker: co_author
+        text: Watch what happens on screen as Peclet number Pe climbs from zero to twenty-four, squeezing the curve into a razor-sharp boundary layer near x equals L.
+      - speaker: host
+        text: Now here is the key bridge connecting all three numerical methods. This single physical balance can be written in three matching mathematical forms.
+      - speaker: co_author
+        text: First is the strong pointwise form for constant k, minus k times u double prime, how fast the slope bends, plus a times u prime equals f, checked at single points for FDM.
+      - speaker: host
+        text: Second is the integral form on any bar segment from left edge x sub L to right edge x sub R, saying right flux q at x sub R minus left flux q at x sub L equals total source inside.
+      - speaker: co_author
+        text: Third is the weak integral form, multiplying by a smooth weight curve v of x and sharing one derivative between u prime and the weight slope v prime for FEM.
+      - speaker: co_author
+        text: Here test curve v of x drops to zero at both fixed walls zero and L so boundary values stay locked in place.
+      - speaker: host
+        text: Strong form leads straight to FDM, integral balance leads straight to FVM, and weak energy leads straight to FEM, all aiming at the same curve.
+      - speaker: co_author
+        text: Let us put the first lens to work right now by building finite difference stencils along our evenly spaced grid points.
+
+  - id: s03_fdm_point_stencils
+    kind: manim_2d
+    title: Finite difference point stencils
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Grid dots swap slopes for simple differences
+    equation: u''(x_i) \approx \frac{u_{i-1} - 2u_i + u_{i+1}}{h^2}
+    manim_scene: scenes/cmp_part1_three_views.py:FdmPointStencilsScene
+    beats:
+      - speaker: host
+        text: To run FDM on our bar, we place evenly spaced grid dots x sub i at step size h equal to length L divided by N intervals.
+      - speaker: co_author
+        text: At each dot x sub i, we store u sub i alongside left neighbor u sub i minus one and right neighbor u sub i plus one.
+      - speaker: host
+        text: Taylor series gives the centered first slope u prime as right value u sub i plus one minus left value u sub i minus one over two h.
+      - speaker: co_author
+        text: Repeating that step gives the three-point stencil for u double prime, left minus two times center plus right value divided by h squared.
+      - speaker: co_author
+        text: Because the left and right Taylor error terms cancel out, both centered stencils stay second order, meaning halving step size h cuts error by four times.
+      - speaker: host
+        text: The minus sign in minus k times u double prime flips the row to minus one, two, minus one over h squared, giving a fast tridiagonal linear system in just a few lines of code.
+      - speaker: co_author
+        text: That simplicity is why FDM is so fast to code, so where does a pure point stencil first run into trouble?
+      - speaker: host
+        text: Turn up the flow speed on a coarse grid and watch our real centered FDM curve break into wild zigzags ahead of the steep wall layer.
+      - speaker: host
+        text: Those zigzags appear whenever the local cell Peclet number Pe sub h, equal to a times h over k, climbs above two.
+      - speaker: co_author
+        text: For flow moving right, switching to an upwind slope, center minus left over h, looks back into the oncoming flow and removes every wiggle right away.
+      - speaker: host
+        text: The catch is that upwind adds extra numerical diffusion equal to half of a times h, smearing the steep front and dropping accuracy to first order h.
+      - speaker: co_author
+        text: Even more deeply, checking derivatives only at single points gives no built-in promise that flow leaving one region matches flow entering the next.
+      - speaker: host
+        text: Fixing that conservation gap from the very first equation is the exact reason engineers built the finite volume method.
+
+  - id: s04_fvm_cell_balance
+    kind: manim_2d
+    title: Finite volume cell balance and fluxes
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Shared cell walls keep exact flux balance
+    equation: F_{i+1/2} - F_{i-1/2} = \int_{x_{i-1/2}}^{x_{i+1/2}} f(x)\, dx
+    manim_scene: scenes/cmp_part1_three_views.py:FvmCellBalanceScene
+    beats:
+      - speaker: co_author
+        text: Now we split the exact same bar into N non-overlapping control boxes, or cells, labeled V sub one through V sub N.
+      - speaker: host
+        text: Inside cell i, between left face x sub i minus half and right face x sub i plus half, FVM tracks cell average u bar sub i.
+      - speaker: co_author
+        text: Working directly with wall balance, FVM places numerical flux F sub i minus half on the left wall and F sub i plus half on the right wall.
+      - speaker: host
+        text: Integrating our balance law over box i gives the FVM core rule, right wall flux minus left wall flux equals total source integrated inside that box.
+      - speaker: host
+        text: Each wall flux F sub i plus half blends flow a times face value u bar minus face conductivity k times the difference between neighbor cell averages divided by cell width h.
+      - speaker: co_author
+        text: Look closely at that shared interior wall x sub i plus half separating cell i on the left and cell i plus one on the right.
+      - speaker: host
+        text: Because both neighbors share the exact same wall flux formula, plus F on the left cell cancels minus F on the right cell.
+      - speaker: co_author
+        text: Watch every interior wall pair cancel across the whole bar until only the outer boundary fluxes F sub N plus half and F sub one half are left.
+      - speaker: co_author
+        text: Our real solver shows this global balance error sits down at machine rounding error, effectively zero, with no fake loss or gain.
+      - speaker: host
+        text: That exact local and global conservation is why fluid and heat codes trust FVM even on coarse or uneven meshes.
+      - speaker: co_author
+        text: Still, FVM treats each cell as a flat bar average, while many structural and high-order problems want a continuous curve built directly from energy.
+      - speaker: host
+        text: That brings us to our third lens, which builds a smooth connected curve from local tent pieces inside a weak integral.
+      - speaker: co_author
+        text: Let us build the finite element method on this exact same bar and see how its stiffness matrix takes shape.
+
+  - id: s05_fem_weak_hats
+    kind: manim_2d
+    title: Finite element weak form and hats
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Hat shapes turn weak energy into a matrix
+    equation: u_h(x) = \sum_{j=1}^{M} U_j\, N_j(x), \quad \mathbf{K}\mathbf{U} = \mathbf{f}
+    manim_scene: scenes/cmp_part2_geometry_jumps.py:FemWeakHatsScene
+    beats:
+      - speaker: host
+        text: For pure diffusion, FEM starts from the weak form, where integration by parts shares one slope each between u prime and test slope v prime inside the energy integral.
+      - speaker: co_author
+        text: Because only first slopes appear inside that integral, continuous curves with crisp straight-line corners are fully allowed with finite energy.
+      - speaker: host
+        text: At each node j, we place a linear hat function N sub j rising to height one at node j and dropping to zero at both neighbors.
+      - speaker: host
+        text: Everywhere past those two touching elements, hat N sub j stays flat at zero, so each node only talks to its immediate left and right neighbors.
+      - speaker: co_author
+        text: Scaling every hat N sub j by its unknown node weight U sub j and adding them across all M interior nodes builds a continuous curve u sub h hugging the exact profile.
+      - speaker: host
+        text: In Galerkin's method, both trial curve u sub h and every test curve v sub h come from that same space V sub h of hats.
+      - speaker: co_author
+        text: Plugging that sum into the weak form builds stiffness matrix K with entries K sub i j integrating k times both hat slopes together.
+      - speaker: host
+        text: That builds the five-by-five system, stiffness matrix K times unknown weight vector U equals load vector f, where distant hats never overlap so entries outside three diagonals stay zero.
+      - speaker: co_author
+        text: Even better, swapping indices i and j keeps the product N sub i prime times N sub j prime the same, so stiffness matrix K is automatically symmetric.
+      - speaker: co_author
+        text: For pure diffusion, Galerkin orthogonality says the energy overlap between the error u minus u sub h and every hat test curve v sub h equals zero, which gives the smallest energy error among all hat curves.
+      - speaker: host
+        text: Hold on for a second and stare closely at that clean tridiagonal minus one, two, minus one matrix we just built with FEM.
+      - speaker: co_author
+        text: Wait a minute, we saw that exact same three-diagonal pattern back in FDM point stencils and in FVM wall balances too.
+      - speaker: host
+        text: Let us put all three matrices side by side on a smooth uniform bar right now and see a classic surprise.
+
+  - id: s06_same_matrix_smooth
+    kind: manim_2d
+    title: The surprise tie on smooth grids
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: All three give the same smooth matrix
+    equation: A_{i,i-1} = -\frac{1}{h}, \quad A_{i,i} = \frac{2}{h}, \quad A_{i,i+1} = -\frac{1}{h}
+    manim_scene: scenes/cmp_part2_geometry_jumps.py:SameMatrixSmoothScene
+    beats:
+      - speaker: co_author
+        text: Put FDM, FVM, and linear FEM on the exact same uniform bar with constant conductivity k equal to one, zero flow speed a, and step size h.
+      - speaker: host
+        text: For FDM, row i of matrix A has weights minus one, two, and minus one over h squared, and multiplying by h puts one over h outside.
+      - speaker: co_author
+        text: For vertex-centered FVM around node i, taking left flux from right flux gives that exact same minus one, two, minus one row times one over h.
+      - speaker: host
+        text: For linear FEM, adding the two neighbor element blocks at node i gives the exact same minus one, two, and minus one weights times one over h.
+      - speaker: host
+        text: Watch all three matrices slide together into one single system verified equal to machine precision by our numerical solver.
+      - speaker: co_author
+        text: The only slight difference sits in the load vector, where FDM takes h times point f, FVM integrates f across the box, and FEM integrates f times hat N sub i.
+      - speaker: host
+        text: Look at all three real solutions plotted together on our smooth sine benchmark. FDM dots, FVM bars, and FEM segments all hug the exact curve tightly.
+      - speaker: co_author
+        text: Seeing all three land on the same tridiagonal matrix explains why students often wonder why computational science keeps three different methods alive.
+      - speaker: co_author
+        text: Here is the key point. That exact match holds only on flat uniform grids with smooth constant materials and calm linear physics.
+      - speaker: host
+        text: The moment we throw real engineering stress tests at them, curved boundaries, sharp material jumps, and nonlinear shocks, the three methods pull far apart.
+      - speaker: co_author
+        text: Let us run Stress Test one right now by bringing back a curved circular cutout inside a three-dimensional solid block.
+      - speaker: host
+        text: Watch how each method meshes that round hole and how fast its geometric error shrinks.
+
+  - id: s07_geometry_meshes_3d
+    kind: manim_3d
+    title: Curved geometry and mesh fitting
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Curved walls show Cartesian stair-step errors
+    equation: E_\Omega = \frac{|\,|\Omega_h| - |\Omega|\,|}{|\Omega|}
+    manim_scene: scenes/cmp_part2_geometry_jumps.py:GeometryMeshes3DScene
+    beats:
+      - speaker: co_author
+        text: Here are three blocks side by side, each showing the exact same square plate with a round center hole of radius R.
+      - speaker: host
+        text: Call the true solid region Omega with exact area inside the bars, and call each discrete mesh Omega sub h, giving relative area mismatch E sub Omega.
+      - speaker: co_author
+        text: Look at the left cube for plain Cartesian FDM. Because every grid line stays locked horizontal and vertical, the smooth circle turns into jagged square stair steps.
+      - speaker: host
+        text: Those jagged corners leave a clear area error E sub Omega that shrinks slowly at first order h whenever we refine the grid.
+      - speaker: host
+        text: Worse still, summing those stair edges gives perimeter eight R forever, missing the true circle rim two pi R even on very fine grids.
+      - speaker: co_author
+        text: Now look at the middle cube for cut-cell FVM, where boundary boxes are cut right along the circular arc while interior cells stay regular.
+      - speaker: host
+        text: Because those cut polygons align with the curved rim, FVM keeps exact wall flux balance while dropping area error smoothly at second order h squared.
+      - speaker: co_author
+        text: Now look at the right cube for body-fitted FEM, where radial layers of triangles wrap smoothly around the circular hole with zero stair steps.
+      - speaker: co_author
+        text: Because FEM integrates element by element on any shape of triangles, it tracks curved walls at second order h squared and even higher order with curved edges.
+      - speaker: host
+        text: Watch all three three-dimensional blocks turn together so you can compare the jagged FDM cutout directly beside the smooth FVM and FEM rims.
+      - speaker: host
+        text: Check the exact computed area error numbers underneath each box. Both FVM and FEM cut the geometric error far below the Cartesian staircase.
+      - speaker: co_author
+        text: What if our geometry is completely flat with zero curves at all, but two different materials are welded together right at the middle?
+      - speaker: host
+        text: Let us drop back to a flat one-dimensional bar for Stress Test two, a sharp material jump where k sub one differs from k sub two.
+
+  - id: s08_material_jump_k1_k2
+    kind: manim_2d
+    title: Material jumps and harmonic averages
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Harmonic averages and integrals keep flux continuous
+    equation: k^{\mathrm{harm}} = \frac{2 k_1 k_2}{k_1 + k_2}
+    manim_scene: scenes/cmp_part2_geometry_jumps.py:MaterialJumpScene
+    beats:
+      - speaker: co_author
+        text: Take a two-part bar joining slow insulator k sub one equal to one on the left to fast conductor k sub two equal to ten on the right.
+      - speaker: host
+        text: Pin the left end to zero and right end to one with zero source, and watch the exact curve bend sharply at seam x star equals one half.
+      - speaker: co_author
+        text: Two physical jump rules hold at seam x star, where double brackets mark the jump across x star. Temperature u has zero jump, and heat flux minus k times u prime has zero jump too.
+      - speaker: host
+        text: Matching flux across the seam sets the ratio of right slope u prime plus over left slope u prime minus equal to k sub one over k sub two, making a crisp kink.
+      - speaker: host
+        text: Now try naive pointwise FDM, multiplying the three-point second difference by pointwise conductivity k sub i and setting that equal to zero.
+      - speaker: co_author
+        text: Look at that gold naive FDM line shooting straight across the bar. Dividing out k sub i completely erases the jump and misses the midpoint height badly.
+      - speaker: host
+        text: In FVM, two half-cells act like resistors in series, giving harmonic wall conductivity two k sub one k sub two over their sum.
+      - speaker: co_author
+        text: Notice the clean physics here. If k sub one drops toward zero, an insulator blocks all heat, and only the harmonic mean drops to zero with it.
+      - speaker: co_author
+        text: Watch our real FVM bars using harmonic face conductivity lock right onto the exact kink with continuous heat flux across every single wall.
+      - speaker: host
+        text: Next, turn on interface-aligned linear FEM. Its coral segments also hit the exact corner kink down to machine precision without needing any special face average.
+      - speaker: co_author
+        text: Why did FEM catch the kink automatically? Its weak integral sums every element separately, using k sub one on left pieces and k sub two on right pieces.
+      - speaker: host
+        text: So both harmonic FVM and aligned FEM handle material jumps right away, bringing us to Stress Test three where nonlinear waves form moving shocks.
+      - speaker: co_author
+        text: Watch what happens when a fast wave overtakes a slow wave and conservation decides whether a solver lands in the right place.
+
+  - id: s09_shocks_and_conservation
+    kind: manim_2d
+    title: Nonlinear shocks and conservation
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Conservative fluxes capture the true shock speed
+    equation: \frac{\partial u}{\partial t} + \frac{\partial}{\partial x}\!\left(\frac{1}{2}u^2\right) = 0, \quad s = \frac{u_L + u_R}{2}
+    manim_scene: scenes/cmp_part3_arena_guide.py:ShocksConservationScene
+    beats:
+      - speaker: host
+        text: Start with a step wave where fast left state u sub L equals one point two chases slow right state u sub R equal to zero point two.
+      - speaker: co_author
+        text: This wave follows the nonlinear Burgers conservation law, where the time rate of u plus the space slope of nonlinear flux F equal to half u squared equals zero.
+      - speaker: host
+        text: Because the taller left side moves faster than the lower right side, the step stays razor sharp and marches right as a moving shock front.
+      - speaker: co_author
+        text: Exact flux balance sets the Rankine-Hugoniot shock speed s equal to flux jump F sub L minus F sub R over state jump u sub L minus u sub R, which simplifies to half u sub L plus u sub R.
+      - speaker: co_author
+        text: On smooth waves, the chain rule rewrites flux slope as u times u sub x, tempting a non-conservative FDM rule multiplying pointwise u by a backward slope.
+      - speaker: host
+        text: Watch both real solvers march forward together on screen against the dashed exact shock location moving right at speed zero point seven.
+      - speaker: co_author
+        text: Pause halfway across the bar and compare the two fronts. Cyan conservative FVM stays locked tightly right on top of the exact moving shock.
+      - speaker: host
+        text: Meanwhile, gold non-conservative FDM falls visibly behind because using pointwise u sub i times the slope breaks exact flux cancellation right across the jump.
+      - speaker: host
+        text: Let both schemes march to the final time, and watch that wrong shock speed push the non-conservative front farther and farther away from the true wave.
+      - speaker: co_author
+        text: Check the total wave area readout on the right. FVM keeps total wave mass exact while the non-conservative form silently loses area right at the shock.
+      - speaker: host
+        text: Standard smooth Galerkin FEM also builds wiggles near steep shocks unless paired with extra stabilizing terms or discontinuous elements.
+      - speaker: co_author
+        text: That exact shock-speed accuracy is why finite volume codes stay the standard choice across aerodynamics, gas dynamics, and shock physics.
+      - speaker: host
+        text: Now that we have seen every stress test in action, let us measure exact convergence slopes on a log-log plot to see how fast each method improves.
+
+  - id: s10_convergence_rates
+    kind: manim_2d
+    title: Convergence rates and error slopes
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Log-log slopes measure how fast error drops
+    equation: \|u - u_h\|_{L^2} = C\, h^p
+    manim_scene: scenes/cmp_part3_arena_guide.py:ConvergenceRatesScene
+    beats:
+      - speaker: co_author
+        text: To compare accuracy fairly across mesh sizes, we plot root-mean-square error against step size h on a log-log chart.
+      - speaker: host
+        text: Here the L two error of u minus u sub h follows constant C times step size h to power p, where p is the convergence order.
+      - speaker: co_author
+        text: Taking logs turns that power law into a straight line whose slope p compares the log ratio of two errors e sub one and e sub two over two step sizes h sub one and h sub two, so steeper lines win faster.
+      - speaker: host
+        text: Start with our smooth sine benchmark. Real errors from FDM, FVM, and linear P one FEM all drop side by side along slope p equals two.
+      - speaker: host
+        text: Slope two means every time we cut step size h in half, the overall error shrinks by a factor of four.
+      - speaker: co_author
+        text: Now add quadratic P two FEM using three-node elements with curved parabolic shapes, and watch the green line dive along slope p equals three, cutting error eight times per halving.
+      - speaker: host
+        text: On smooth problems, raising polynomial degree inside FEM gives big accuracy gains without multiplying element counts everywhere.
+      - speaker: co_author
+        text: Now look what happens to those steep slopes when our hard stress tests return, an unaligned material seam or a curved hole on a Cartesian grid.
+      - speaker: host
+        text: Watch the curves flatten right on screen. When a jump cuts inside a cell or a square grid stair-steps a hole, accuracy drops to slope p equals one.
+      - speaker: host
+        text: Even worse, naive non-conservative FDM across the material jump stalls flat at slope zero, never reaching the true answer no matter how fine the grid gets.
+      - speaker: co_author
+        text: Aligning element edges with the material seam, and curving them along curved walls, brings back the full second-order and third-order slopes right away.
+      - speaker: host
+        text: Now let us scale up from one-dimensional bars to a full two-dimensional square plate and watch all three solvers face the same sharp jump together.
+      - speaker: co_author
+        text: Placing all three three-dimensional solution surfaces side by side on one level stage makes every difference easy to spot at a single glance.
+
+  - id: s11_side_by_side_arena_3d
+    kind: manim_3d
+    title: Two-dimensional side-by-side arena
+    duration_s: 94.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Three solvers face one two-dimensional material jump
+    equation: -\nabla \cdot \bigl(k(x,y)\,\nabla u\bigr) = f(x,y)
+    manim_scene: scenes/cmp_part3_arena_guide.py:SideBySideArena3DScene
+    beats:
+      - speaker: host
+        text: Here is our side-by-side arena, with three equal cubes lined up level so FDM, FVM, and FEM solve the exact same two-dimensional problem.
+      - speaker: co_author
+        text: Every cube solves minus divergence of k of x and y times gradient of u equals smooth heat load f on the unit square with zero outer walls.
+      - speaker: host
+        text: Conductivity k jumps eight times higher across the midline, from k sub one equal to one on the left to k sub two equal to eight on the right.
+      - speaker: co_author
+        text: Physically, the slow left half traps heat into a tall glowing peak while the fast right half stays flatter, meeting along a sharp midline crease.
+      - speaker: host
+        text: First, watch the left cube rise for real two-dimensional naive FDM. Its pointwise stencil misses the flux jump, giving the wrong peak height and smoothing out the sharp midline crease.
+      - speaker: host
+        text: Underneath the cube, its real error readout stays large, reminding us that plain pointwise FDM works best on smooth regular boxes.
+      - speaker: co_author
+        text: Next, watch the middle cube rise for real two-dimensional harmonic FVM, capturing the tall left peak and crisp midline kink.
+      - speaker: host
+        text: Look at FVM's discrete flux balance error underneath, sitting down at machine rounding error, effectively zero, so every interior cell wall conserves heat.
+      - speaker: co_author
+        text: Finally, watch the right cube rise for real two-dimensional linear FEM on triangles aligned with the seam, forming a smooth continuous dome with a crisp crease.
+      - speaker: co_author
+        text: Underneath the right cube, its peak height u sub max matches the reference field tightly while staying ready to wrap around any curved engineering boundary too.
+      - speaker: host
+        text: Watch all three solution cubes turn together so you can see the warped naive FDM surface directly next to the matching FVM and FEM domes.
+      - speaker: co_author
+        text: Seeing all three side by side makes the whole tradeoff clear. Each method earns its place by matching a different mix of simplicity, flux balance, and shape freedom.
+      - speaker: host
+        text: Let us gather every lesson from this journey into one clean decision table you can use on your next simulation.
+
+  - id: s12_choosing_method_recap
+    kind: manim_2d
+    title: Choosing the right method and guide
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Match the method to your physics and geometry
+    equation: ""
+    manim_scene: scenes/cmp_part3_arena_guide.py:ChoosingMethodRecapScene
+    beats:
+      - speaker: co_author
+        text: Here is our side-by-side decision guide comparing FDM, FVM, and FEM across the four key criteria we tested together.
+      - speaker: host
+        text: On simple rectangular boxes with smooth fields, FDM is the fastest to code and scales easily to high-order finite difference stencils.
+      - speaker: co_author
+        text: Whenever strict local conservation of mass, momentum, heat, or shock speed matters most, FVM leads with exact canceling wall fluxes.
+      - speaker: host
+        text: On curved parts with holes, slots, or corners, body-fitted FEM and cut-cell FVM keep second-order accuracy where plain Cartesian FDM stair-steps.
+      - speaker: host
+        text: Across sharp material jumps, interface-aligned FEM captures the slope kink automatically through element integrals, and FVM matches it with harmonic wall averages.
+      - speaker: co_author
+        text: Keep this simple three-part rule in mind. Pick FDM for fast box grids, FVM for conservative flows and shocks, and FEM for curved shapes, solids, and high-order fields.
+      - speaker: host
+        text: And remember our favorite insight from today. Underneath their different setups, all three views meet at the exact same core tridiagonal system on smooth uniform grids.
+      - speaker: co_author
+        text: These comparisons pair with our ten-slide hands-on studio with nine visual labs where you can adjust Peclet layers, curved holes, and jumps yourself.
+      - speaker: co_author
+        text: You can drag mesh resolution, flip stencils, check cell fluxes, and run the full arena side by side right in your browser.
+      - speaker: host
+        text: Both the hands-on studio and the open-source code behind every animation in this video are linked right in the description below.
+      - speaker: co_author
+        text: Thanks for exploring finite differences, finite volumes, and finite elements with us, and we will see you in the next computational mechanics guide.

@@ -722,22 +722,24 @@ class MasterAssembler:
             "-map", "[aout]", "-ar", str(AUDIO_RATE), "-ac", "2",
             "-c:a", "pcm_s16le", str(joined_wav)])
         # One single two-pass linear loudnorm + single AAC 192k encode for pristine broadcast sound
+        total_v_dur = float(self.normalizer.probe(video_only)["duration_s"])
         stats = self.normalizer.measure_loudness(joined_wav)
         if self.normalizer._is_silent_stats(stats):
-            af_cmd = []
+            af_chain = f"apad=whole_dur={total_v_dur:.6f},atrim=0:{total_v_dur:.6f}"
         else:
-            af_cmd = [
-                "-af",
+            af_chain = (
                 f"loudnorm=I={self.normalizer.lufs}:TP=-1.5:LRA=11.0:"
                 f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
                 f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
-                f"offset={stats['target_offset']}:linear=true"]
+                f"offset={stats['target_offset']}:linear=true,"
+                f"apad=whole_dur={total_v_dur:.6f},atrim=0:{total_v_dur:.6f}"
+            )
         self._run([
             self.ffmpeg, "-y", "-i", str(video_only), "-i", str(joined_wav),
             "-map", "0:v:0", "-map", "1:a:0",
-            "-c:v", "copy", *af_cmd,
+            "-c:v", "copy", "-af", af_chain,
             "-c:a", "aac", "-b:a", "192k", "-ar", str(AUDIO_RATE), "-ac", "2",
-            "-shortest", "-movflags", "+faststart", str(dst)])
+            "-movflags", "+faststart", str(dst)])
         for tmp in (video_only, joined_wav):
             if tmp.is_file():
                 tmp.unlink()

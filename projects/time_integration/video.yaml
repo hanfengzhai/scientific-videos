@@ -1,0 +1,525 @@
+slug: time_integration
+title: How Time Integration and Stability Work
+youtube_title: How Time Integration and Stability Work (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to numerical time integration and stability, from marching orbits and Dahlquist stability surfaces to Runge-Kutta methods, adaptive steps, stiff implicit solvers, symplectic energy preservation, splitting, Method of Lines, CFL wave limits, and Parareal parallel time.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/time-integration/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_marching_in_time_3d
+    kind: manim_3d
+    title: Marching in time and energy drift
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Discrete time steps can drift off energy shells
+    equation: '\dot{y} = f(t, y), \quad y_{n+1} = \Phi_{\Delta t}(y_n)'
+    manim_scene: scenes/ti_part1_stability_rk.py:MarchingInTimeScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring how numerical time integration marches physical systems forward, starting inside a three-dimensional energy space.
+      - speaker: co_author
+        text: Here the flat floor tracks position q and momentum p, while vertical height shows total mechanical energy E for a simple harmonic swing.
+      - speaker: host
+        text: In smooth continuous physics, energy stays flat and constant, so the true orbit closes into one clean ring locked on one constant energy level.
+      - speaker: co_author
+        text: Now watch what happens when we march around that ring with simple Forward Euler steps of size delta t.
+      - speaker: host
+        text: Every tangent push overshoots the curved circle slightly, so the path spirals out and climbs higher and higher up the vertical energy bowl.
+      - speaker: host
+        text: Even though the physics adds zero outside energy, the numerical step itself feeds fake energy into the orbit on every single turn.
+      - speaker: co_author
+        text: Now compare that against a geometric Verlet stepper run at the exact same step size delta t inside the same box.
+      - speaker: host
+        text: Its path hugs the constant energy shell loop after loop with zero runaway climb, showing how much our time stepper choice matters.
+      - speaker: co_author
+        text: Every problem in this guide starts from one rule, y dot equals f of t and y from start state y zero at time t zero.
+      - speaker: host
+        text: Here y is the system state at time t, y dot is its rate of change, and f of t and y gives the flow rule.
+      - speaker: co_author
+        text: Discrete map Phi sub delta t jumps state y sub n at step n forward by delta t to y sub n plus one.
+      - speaker: co_author
+        text: Because each jump only estimates the true curve, our first natural question is how one small step error builds up across an entire run.
+
+  - id: s02_local_vs_global_error
+    kind: manim_2d
+    title: Local truncation error and global error
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Many small local errors build global drift
+    equation: '\tau_n = \mathcal{O}(\Delta t^{p+1}), \quad \|e_N\| = \mathcal{O}(\Delta t^p)'
+    manim_scene: scenes/ti_part1_stability_rk.py:LocalVsGlobalErrorScene
+    beats:
+      - speaker: host
+        text: Suppose we place our numerical point right on the exact curve y of t and take just one single jump of width delta t.
+      - speaker: co_author
+        text: The tiny vertical gap at the end of that one jump is the local truncation error, written tau sub n, measuring how much one step misses.
+      - speaker: co_author
+        text: For an order p method, Taylor terms match through power p, so one local error tau sub n shrinks like delta t to p plus one.
+      - speaker: host
+        text: Wait, if one jump misses by delta t to p plus one, why does final error at time T only shrink like delta t to p?
+      - speaker: co_author
+        text: Watch what happens when we chain step after step across the full run from zero to final time T.
+      - speaker: host
+        text: Reaching fixed time T with step size delta t needs N equal to T over delta t separate jumps in a row.
+      - speaker: co_author
+        text: At each step we add a fresh local error of size delta t to p plus one while earlier errors keep riding forward.
+      - speaker: co_author
+        text: Multiplying N, which scales like one over delta t, by each local piece removes one power of delta t from total global error e sub N.
+      - speaker: host
+        text: On the right log-log chart, the norm of e sub N measures the gap size between exact y at t sub N and y sub N.
+      - speaker: co_author
+        text: Shrinking step size delta t drops Forward Euler at slope one, Midpoint at slope two, and fourth-order Runge-Kutta sharply at slope four.
+      - speaker: host
+        text: That error bound holds only when earlier step errors stay under control and do not blow up, which brings us straight to stability.
+
+  - id: s03_dahlquist_and_stability_3d
+    kind: manim_3d
+    title: Dahlquist test and three-dimensional stability map
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Stability depends on the complex growth surface
+    equation: '\dot{y} = \lambda y, \quad z = \lambda \Delta t, \quad y_{n+1} = R(z)\, y_n'
+    manim_scene: scenes/ti_part1_stability_rk.py:DahlquistStabilityScene
+    beats:
+      - speaker: co_author
+        text: To test whether small errors shrink or blow up, Dahlquist picked one simple probe equation, y dot equals lambda times y.
+      - speaker: host
+        text: Here lambda is a complex rate from linearizing a system, where a negative real part means physical decay and an imaginary part means spinning waves.
+      - speaker: co_author
+        text: Multiply that rate lambda by step size delta t to form one single dimensionless complex number z equal to lambda times delta t.
+      - speaker: host
+        text: On this test equation, any one-step method simply multiplies y sub n by complex gain R of z to get y sub n plus one.
+      - speaker: co_author
+        text: If the size of R of z stays at or below one, the discrete numbers stay bounded forever. Above one, powers of R grow exponentially.
+      - speaker: host
+        text: Look inside our three-dimensional cube, where the floor holds real and imaginary z and height shows the size of R of z.
+      - speaker: co_author
+        text: First we plot the Forward Euler cone, where R of z equals one plus z, cut across height one.
+      - speaker: co_author
+        text: Only points inside the round bowl centered at minus one dip at or below height one, forming a small bounded disk of safe steps.
+      - speaker: host
+        text: Now swap to Backward Euler, where the implicit step uses the future slope and gives R of z equal to one over one minus z.
+      - speaker: host
+        text: Its surface stays at or below height one across the entire left half-plane where real z is zero or negative, a key property called A-stability.
+      - speaker: co_author
+        text: Blending half Forward Euler and half Backward Euler gives Crank-Nicolson with weight theta equal to one half, staying A-stable at second order.
+      - speaker: host
+        text: That covers our first and second order baselines. Next, how can an explicit stepper climb to fourth-order accuracy without solving implicit equations?
+
+  - id: s04_explicit_rk_butcher
+    kind: manim_2d
+    title: Explicit Runge-Kutta stages and Butcher tableaus
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Internal slopes lift explicit accuracy to fourth order
+    equation: 'k_i = f(t_n + c_i\Delta t,\; y_n + \Delta t\sum_{j=1}^{i-1} a_{ij} k_j)'
+    manim_scene: scenes/ti_part1_stability_rk.py:ExplicitRkButcherScene
+    beats:
+      - speaker: co_author
+        text: Forward Euler only checks the slope at the left start of the step, so it misses turns whenever the true curve bends fast.
+      - speaker: host
+        text: Explicit Runge-Kutta fixes that by sampling s slopes across the step, written k sub one through k sub s, before taking the final jump.
+      - speaker: co_author
+        text: Start with the two-stage midpoint rule. Measure slope k sub one at t sub n, step halfway across, and sample fresh slope k sub two there.
+      - speaker: co_author
+        text: Then go back to y sub n and cross the full step delta t using that midpoint slope k sub two, jumping straight to second-order accuracy.
+      - speaker: host
+        text: Classical fourth-order Runge-Kutta, or RK4, uses four stages, sampling slopes at the start, twice in the middle, and once at the end.
+      - speaker: co_author
+        text: It blends those four slopes with weights one sixth, one third, one third, and one sixth, matching Simpson's rule along a curved path.
+      - speaker: host
+        text: To keep Runge-Kutta recipes tidy, we place step fractions c sub i, mixing weights a sub i j, and final weights b sub i in a Butcher tableau.
+      - speaker: co_author
+        text: Look at the upper right triangle of matrix A. Every entry on or above the diagonal is zero, so each slope depends only on earlier slopes.
+      - speaker: host
+        text: When stage count s matches order p up to four, the stability gain R sub p of z is simply the Taylor sum up to power z to p.
+      - speaker: host
+        text: For RK4, that widens the safe stability region to minus two point seven nine on the real axis and plus or minus two point eight three along the imaginary axis.
+      - speaker: co_author
+        text: On the convergence chart, RK4 drops fast at slope four, beating Euler and midpoint by a thousand times at the same step count.
+      - speaker: host
+        text: Still, one fixed step size wastes work on flat stretches and risks error on sharp spikes, so how can a solver pick delta t automatically?
+
+  - id: s05_adaptive_step_control
+    kind: manim_2d
+    title: Embedded pairs and adaptive step control
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Shared stages estimate error and tune step size
+    equation: 'e = \|y_{n+1} - \hat{y}_{n+1}\|, \quad \Delta t_{\mathrm{new}} = 0.9\,\Delta t\left(\frac{\mathrm{tol}}{e}\right)^{\!1/(\hat{p}+1)}'
+    manim_scene: scenes/ti_part1_stability_rk.py:AdaptiveStepControlScene
+    beats:
+      - speaker: co_author
+        text: Imagine a signal that glides calmly for most of the run, then jumps up and down in two sudden sharp spikes.
+      - speaker: host
+        text: A fixed small step delta t would crawl slowly across all the flat regions, while a big step would clip straight across both spikes.
+      - speaker: co_author
+        text: Embedded Runge-Kutta solves this cheaply by reusing the same stage slopes k sub i with two final weight rows, b and b hat.
+      - speaker: host
+        text: Row b gives higher-order state y sub n plus one, while row b hat gives lower-order state y hat sub n plus one with zero extra slopes.
+      - speaker: co_author
+        text: Taking the gap between y sub n plus one and y hat sub n plus one gives a quick local error estimate e right away.
+      - speaker: co_author
+        text: We compare that estimate e against our chosen tolerance tol, which mixes an absolute floor and a relative share of the current state size.
+      - speaker: host
+        text: If error e sits below tol, we accept the step. If e goes past tol, we reject it and try again with a smaller step.
+      - speaker: co_author
+        text: Scale delta t by safety factor zero point nine times tol over e to one over p hat plus one to get the next step size delta t new.
+      - speaker: host
+        text: Here p hat is the lower embedded order, such as two in Bogacki-Shampine RK23 or four in Dormand-Prince, setting how fast step size responds to error.
+      - speaker: co_author
+        text: Watch our real RK23 solver march across the signal. Dots pack tightly over both sharp peaks and stretch wide across every smooth valley automatically.
+      - speaker: host
+        text: Adaptive explicit solvers feel almost effortless on smooth curves, until a hidden fast decay mode traps them at tiny steps in a stiff system.
+
+  - id: s06_stiffness_problem
+    kind: manim_2d
+    title: The stiffness problem and explicit step traps
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: One fast hidden mode traps explicit solvers
+    equation: '\kappa_s = \frac{|\lambda_{\max}|}{|\lambda_{\min}|} \gg 1, \quad \Delta t_{\mathrm{stab}} \ll \Delta t_{\mathrm{acc}}'
+    manim_scene: scenes/ti_part2_stiff_implicit.py:StiffnessProblemScene
+    beats:
+      - speaker: co_author
+        text: What actually makes a differential equation stiff, and why can even a calm, slowly varying curve make an explicit solver crash?
+      - speaker: host
+        text: Build a simple two-mode linear system pairing one slow decay rate lambda min at minus one with one fast decay rate lambda max at minus fifty, labeled by decay size.
+      - speaker: co_author
+        text: The ratio of those two rates, written kappa sub s equal to absolute lambda max over lambda min, is the stiffness ratio, here equal to fifty.
+      - speaker: host
+        text: Look at the exact curve on screen. Within the very first fraction of a second, the fast mode dies away almost completely.
+      - speaker: co_author
+        text: After that quick drop, only the smooth slow mode stays, so accuracy alone lets a large step delta t sub acc track the curve easily.
+      - speaker: host
+        text: Now march across that smooth tail with Forward Euler using a small step delta t equal to zero point zero five, just past two over fifty.
+      - speaker: host
+        text: Because lambda max times delta t lands at minus two point five, outside Euler's disk, the dead fast mode comes back as a wild back-and-forth blow-up.
+      - speaker: co_author
+        text: Even though the fast mode has zero visible height left, explicit stability forces step size delta t sub stab below two over absolute lambda max.
+      - speaker: host
+        text: In real chemical, thermal, or structural grids, stiffness ratio kappa sub s can hit a million or more, freezing explicit adaptive solvers in place.
+      - speaker: co_author
+        text: Watch implicit Backward Euler step across the same system at delta t equal to zero point two, five times past Euler's limit, with zero blow-up.
+      - speaker: host
+        text: Implicit methods free us from that stability trap, but not every A-stable implicit method handles sudden stiff spikes well.
+
+  - id: s07_a_and_l_stability
+    kind: manim_2d
+    title: A-stability versus L-stability on stiff spikes
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: L-stability damps stiff spikes without ringing
+    equation: '\text{L-stable: A-stable and } \lim_{\operatorname{Re}\,z \to -\infty} R(z) = 0'
+    manim_scene: scenes/ti_part2_stiff_implicit.py:AAndLStabilityScene
+    beats:
+      - speaker: co_author
+        text: Both Crank-Nicolson and Backward Euler cover the entire left half-plane, so both methods earn the A-stable badge on our stability map.
+      - speaker: host
+        text: Since Crank-Nicolson is second-order accurate while Backward Euler is only first-order, why not always pick Crank-Nicolson for stiff problems?
+      - speaker: co_author
+        text: Check what happens to gain factor R of z when real z slides far out to minus infinity, which is where very stiff modes sit.
+      - speaker: host
+        text: For Crank-Nicolson, one plus half z divided by one minus half z approaches minus one, so its size stays pinned right at one without fading.
+      - speaker: host
+        text: Now watch both methods solve the Curtiss-Hirschfelder test with fast decay rate of forty and a large step delta t.
+      - speaker: co_author
+        text: The exact curve drops onto the smooth cosine path right away, while Crank-Nicolson flips sign each step because R near minus one reverses the error.
+      - speaker: co_author
+        text: Those stubborn sawtooth wiggles never blow up, so A-stability still holds, while the numerical answer rings right on top of the smooth signal.
+      - speaker: host
+        text: Now compare Backward Euler's gain one over one minus z. As real z goes to minus infinity, R of z drops straight to zero.
+      - speaker: co_author
+        text: When an A-stable method also meets that limit R at minus infinity equals zero, we call it L-stable, meaning stiff spikes die out right away.
+      - speaker: host
+        text: On the same stiff jump, Backward Euler kills the spike in one step and locks onto the smooth cosine curve with zero ringing.
+      - speaker: co_author
+        text: Backward Euler is only first order, so next we ask how to build higher-order stiff solvers by reusing past states in multistep formulas.
+
+  - id: s08_multistep_bdf_barrier
+    kind: manim_2d
+    title: Multistep methods, BDF wedges, and Dahlquist's barrier
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Multistep stability hits Dahlquist's order-two barrier
+    equation: '\sum_{j=0}^{k} \alpha_j y_{n+j} = \Delta t \sum_{j=0}^{k} \beta_j f_{n+j}'
+    manim_scene: scenes/ti_part2_stiff_implicit.py:MultistepBdfBarrierScene
+    beats:
+      - speaker: host
+        text: A linear multistep method skips internal stages, combining k past steps with the new step across states y sub n plus j and slopes f sub n plus j.
+      - speaker: co_author
+        text: The weights alpha sub j combine the states while weights beta sub j combine the slopes, giving high order with just one new slope per step.
+      - speaker: host
+        text: Adding past states brings extra ghost roots in the characteristic polynomial rho of zeta, where zeta equals one tracks the real smooth motion.
+      - speaker: co_author
+        text: To stop rounding noise from growing as step size approaches zero, every root zeta sub i of rho must stay inside the unit circle, with any root on the edge appearing only once.
+      - speaker: co_author
+        text: That unit-circle rule is called zero-stability, and breaking it makes a scheme blow up even on the simplest equation y dot equals zero.
+      - speaker: host
+        text: For stiff problems, the Backward Differentiation Formulas, or BDF1 through BDF6, keep only one single future slope beta sub k times f sub n plus k.
+      - speaker: co_author
+        text: Plot their stability boundary curves z of theta in the complex plane, and notice that every BDF method stays stable outside its closed loop.
+      - speaker: host
+        text: BDF1 and BDF2 keep the whole left half-plane safe, giving a ninety-degree wedge half-angle alpha along the negative real axis.
+      - speaker: host
+        text: Watch what happens as order rises from BDF3 to BDF6. The unstable loops bulge left, squeezing wedge half-angle alpha from eighty-six down to about eighteen degrees.
+      - speaker: co_author
+        text: And at BDF7, a ghost root jumps outside the unit circle completely, breaking zero-stability so BDF stops at order six.
+      - speaker: host
+        text: This shows Dahlquist's second barrier, which proves no A-stable linear multistep method can ever go past order two.
+      - speaker: co_author
+        text: To break past order two while keeping full A-stability and L-stability across the whole left half-plane, we turn to implicit Runge-Kutta methods.
+
+  - id: s09_implicit_rk_radau_sdirk
+    kind: manim_2d
+    title: Implicit Runge-Kutta, Radau IIA, and SDIRK cost
+    duration_s: 92.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Coupled implicit stages break past order two
+    equation: 'R(z) = 1 + z\, b^T (I - z A)^{-1} \mathbf{1}'
+    manim_scene: scenes/ti_part2_stiff_implicit.py:ImplicitRkRadauSdirkScene
+    beats:
+      - speaker: host
+        text: Unlike explicit Runge-Kutta where Butcher matrix A sits strictly below the diagonal, implicit Runge-Kutta fills the matrix so stages couple together.
+      - speaker: co_author
+        text: Those s coupled stages give rational gain R of z equal to one plus z times weight vector b transpose times I minus z A inverse times ones.
+      - speaker: host
+        text: Here I is the s by s identity matrix and bold one is the ones vector, matching e to the z well across the left half-plane.
+      - speaker: co_author
+        text: Choosing stage points at Gauss-Legendre roots gives peak order two times s, so two stages already reach fourth-order accuracy and stay A-stable.
+      - speaker: co_author
+        text: Check the Gauss gain along the negative real axis. Just like Crank-Nicolson, its size climbs back to one as real z goes to minus infinity.
+      - speaker: host
+        text: Moving the final stage point to step end c sub s equals one gives Radau IIA, trading one order down to two s minus one.
+      - speaker: co_author
+        text: That trade brings huge stiff rewards. Two-stage Radau IIA hits third order, stays A-stable, and drives R at minus infinity to zero for L-stability.
+      - speaker: host
+        text: Wait, if all s stages couple in a dense matrix A, Newton must solve an s d by s d linear system for a d-variable ODE.
+      - speaker: co_author
+        text: That large coupled cost is why many practical codes use Singly Diagonally Implicit Runge-Kutta, or SDIRK, keeping every entry above the diagonal equal to zero.
+      - speaker: host
+        text: Even better, SDIRK puts the exact same positive number gamma on every diagonal spot a sub i i, so stages solve one after another in order.
+      - speaker: host
+        text: Because every stage shares matrix I minus gamma times delta t times Jacobian J, we factor that d by d matrix just once per step.
+      - speaker: co_author
+        text: We now have strong tools for stiff decay. Next, let us go back to undamped mechanical orbits where keeping energy steady matters more than damping spikes.
+
+  - id: s10_hamiltonian_verlet_3d
+    kind: manim_3d
+    title: Hamiltonian orbits and Stormer-Verlet in 3D
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Symplectic Verlet locks orbits onto shadow energy
+    equation: 'p_{n+1/2} = p_n - \tfrac{\Delta t}{2}\nabla V(q_n), \quad q_{n+1} = q_n + \Delta t M^{-1} p_{n+1/2}'
+    manim_scene: scenes/ti_part2_stiff_implicit.py:HamiltonianVerletScene
+    beats:
+      - speaker: host
+        text: Think back to our opening three-dimensional energy bowl, and now let us test a real nonlinear swinging pendulum with angle q and momentum p.
+      - speaker: co_author
+        text: Its Hamiltonian energy H of q and p adds kinetic p squared over two to potential V of q equal to one minus cosine q.
+      - speaker: host
+        text: Watch three integrators march the exact same pendulum inside our three-dimensional phase cube where height tracks energy H.
+      - speaker: co_author
+        text: First, Forward Euler spirals out and climbs steadily up the energy bowl because its one-step phase area ratio grows past one on every turn.
+      - speaker: host
+        text: Next, Backward Euler spirals straight down into the center bottom, pulling real mechanical motion away because its phase area shrinks below one.
+      - speaker: co_author
+        text: Neither damping nor growth follows Hamiltonian geometry, where phase-space area determinant of D Phi sub delta t stays equal to one.
+      - speaker: host
+        text: Now run Stormer-Verlet using the three-part kick-drift-kick rhythm shown at the bottom of the screen.
+      - speaker: host
+        text: Kick momentum p half a step using force minus gradient V, drift position q a full step using inverse mass matrix M inverse times half-step momentum p half, then finish with another half kick.
+      - speaker: co_author
+        text: Each kick shears momentum up or down and the drift shears position sideways, so every piece has unit area and keeps phase area locked at one.
+      - speaker: host
+        text: Look at the energy drift trace on the right. Verlet lets H wiggle slightly, and that small ripple stays bounded with zero climb.
+      - speaker: co_author
+        text: Behind the scenes, symmetric Verlet follows a nearby shadow energy H tilde that sits within order delta t squared of the true Hamiltonian.
+      - speaker: co_author
+        text: Notice how Verlet split motion into a kinetic step and a potential step. That exact splitting idea powers coupled multiphysics solvers next.
+
+  - id: s11_splitting_and_imex
+    kind: manim_2d
+    title: Operator splitting and IMEX multiphysics
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Symmetric splitting and IMEX decouple mixed physics
+    equation: 'e^{\Delta t(A+B)} = e^{\frac{\Delta t}{2}A}\, e^{\Delta t B}\, e^{\frac{\Delta t}{2}A} + \mathcal{O}(\Delta t^3)'
+    manim_scene: scenes/ti_part3_symplectic_pde.py:SplittingAndImexScene
+    beats:
+      - speaker: host
+        text: Real engineering models rarely hold just one simple physical term. Fluids mix flowing transport with stiff diffusion, and flames add fast chemical reactions.
+      - speaker: co_author
+        text: Write the combined rate as operator A plus operator B, so matrix exponential e to delta t times A plus B moves state y across step delta t.
+      - speaker: host
+        text: Operator splitting steps piece A alone with its best solver, then steps piece B alone, skipping a giant coupled nonlinear solve.
+      - speaker: co_author
+        text: One full step of A then one full step of B is Lie-Trotter splitting, dropping to first-order accuracy whenever A and B fail to commute.
+      - speaker: co_author
+        text: That mismatch comes from commutator A B minus B A, which measures how much the final state changes when we swap A and B.
+      - speaker: host
+        text: Now make the order symmetric with half a step of A, one full step of B, and a closing half step of A, called Strang splitting.
+      - speaker: host
+        text: That clean symmetry cancels the leading first-order error, leaving local error delta t cubed and full second-order global accuracy at almost the exact same work.
+      - speaker: co_author
+        text: Look at the computed log-log check on non-commuting matrices. Lie-Trotter drops at slope one while Strang drops right at slope two.
+      - speaker: host
+        text: When one part is non-stiff and the other is stiff, IMEX splits the right side into explicit f sub E plus implicit f sub I.
+      - speaker: co_author
+        text: On our one-dimensional pulse moving and spreading at once, IMEX handles cheap wave transport explicitly while solving stiff diffusion implicitly with one fast tridiagonal solve.
+      - speaker: host
+        text: Now that we see spatial pulses moving on grids, let us connect space and time step by step through the Method of Lines.
+
+  - id: s12_method_of_lines_spectrum
+    kind: manim_2d
+    title: Method of Lines and spatial eigenvalue spectra
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Spatial grid eigenvalues must fit inside stability regions
+    equation: '\dot{\mathbf{u}} = A_h \mathbf{u}, \quad z_k = \Delta t\, \lambda_k(A_h) \in \mathcal{S}'
+    manim_scene: scenes/ti_part3_symplectic_pde.py:MethodOfLinesSpectrumScene
+    beats:
+      - speaker: co_author
+        text: How do all our ODE stability maps control partial differential equations like heat flow or traveling waves in space and time?
+      - speaker: host
+        text: Method of Lines puts space on a grid of width delta x with continuous time, forming ODE system u dot equals A sub h u.
+      - speaker: co_author
+        text: Here bold u collects the unknown field values across every grid point, and spatial matrix A sub h holds the finite difference or finite element slopes.
+      - speaker: host
+        text: Each Fourier mode gives eigenvalue lambda sub k of A sub h, scaled by step delta t into z sub k equal to delta t lambda sub k.
+      - speaker: host
+        text: For the whole PDE run to stay stable, every scaled dot z sub k across all grid modes must land safely inside the stability region S.
+      - speaker: co_author
+        text: First check heat diffusion. Central second differences place every eigenvalue straight along the negative real axis, stretching left like minus four times diffusivity alpha over grid width delta x squared.
+      - speaker: host
+        text: Watch what happens when we halve grid width delta x. The leftmost dot shoots four times farther left, forcing explicit step delta t down by four.
+      - speaker: host
+        text: That harsh delta x squared squeeze is why stiff diffusion belongs with implicit methods like BDF2 whose stability region swallows the entire negative real axis.
+      - speaker: co_author
+        text: Now switch to a pure wave with central differences. Every eigenvalue sits straight up and down along the imaginary axis, stretching like one over delta x.
+      - speaker: host
+        text: Forward Euler never covers the imaginary axis so central waves blow up fast, whereas RK4 covers up to two point eight three along that line.
+      - speaker: co_author
+        text: On uniform periodic grids, we can track each single spatial wave directly in one step through Von Neumann analysis and the CFL condition.
+
+  - id: s13_cfl_and_wave_dispersion
+    kind: manim_2d
+    title: Von Neumann stability, CFL bound, and wave dispersion
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Waves stay inside one stencil per step
+    equation: '\nu = \frac{c\,\Delta t}{\Delta x} \le 1, \quad |G(\xi)| \le 1'
+    manim_scene: scenes/ti_part3_symplectic_pde.py:CflWaveDispersionScene
+    beats:
+      - speaker: host
+        text: Plug a single spatial wave of grid frequency xi equal to wavenumber k times grid width delta x into a uniform PDE update rule.
+      - speaker: co_author
+        text: Each step multiplies that wave by complex Von Neumann growth factor G of xi, so keeping the size of G at or below one stops blow-up.
+      - speaker: host
+        text: For a wave at speed c, the key dimensionless number is the Courant number, written nu equal to c times delta t over delta x.
+      - speaker: co_author
+        text: Physically, nu tells us how many grid cells the true wave crosses during one single time step delta t.
+      - speaker: co_author
+        text: The Courant-Friedrichs-Lewy, or CFL, condition says a three-point explicit stencil must keep nu at or below one so the physical wave stays inside the stencil's reach.
+      - speaker: host
+        text: Watch our polar plot of G of xi as nu passes one. The loop pops outside the unit circle and the wave bursts into wild spikes.
+      - speaker: host
+        text: Even when nu stays safely below one, splitting G of xi into its size and its phase angle shows two different kinds of wave error.
+      - speaker: co_author
+        text: When the size of G drops below one on short waves, peak height shrinks. Look at upwind smearing our sharp wave pulse into a low hill.
+      - speaker: host
+        text: When the phase angle of G drifts behind minus nu times xi, different wavelengths travel at the wrong speed, with speed ratio c sub num over c dropping below one, called dispersion.
+      - speaker: co_author
+        text: Look at second-order Lax-Wendroff at the exact same Courant number. It keeps peak height sharper, but leaves trailing ripples because short waves lag behind.
+      - speaker: host
+        text: Balancing stability, damping, and dispersion lets us march PDEs safely step after step, while time itself still runs strictly in order from start to finish.
+      - speaker: co_author
+        text: What if spatial processors are already maxed out and we still need faster runs? That is where Parareal parallelizes across time itself.
+
+  - id: s14_parareal_parallel_time
+    kind: manim_2d
+    title: Parareal parallel-in-time integration
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Coarse guesses and fine workers match in time
+    equation: 'U_n^{k+1} = \mathcal{G}(U_{n-1}^{k+1}) + \mathcal{F}(U_{n-1}^k) - \mathcal{G}(U_{n-1}^k)'
+    manim_scene: scenes/ti_part3_symplectic_pde.py:PararealParallelTimeScene
+    beats:
+      - speaker: host
+        text: At first glance, marching forward in time seems impossible to run in parallel because slice five cannot start before slice four finishes.
+      - speaker: co_author
+        text: Parareal breaks that serial wall by cutting the total time span from zero to T into P time slices and pairing two different solvers together.
+      - speaker: host
+        text: First, a cheap coarse solver G marches fast in serial across all P slices to build a rough starting guess U sub n at sweep zero.
+      - speaker: co_author
+        text: Next, we hand all P starting guesses to P processors at once so each worker runs an accurate fine solver F over its slice in parallel.
+      - speaker: host
+        text: Because the starting guesses were rough, those fine curves jump at slice edges, giving us exact mismatch gaps F minus G at every boundary.
+      - speaker: co_author
+        text: Now run one fast serial sweep with coarse solver G to carry corrections forward, forming next state U sub n at sweep k plus one.
+      - speaker: co_author
+        text: New state U sub n combines fresh coarse guess G from previous slice state U sub n minus one with fine mismatch F minus G from sweep k.
+      - speaker: host
+        text: Watch our real Parareal solver march through sweeps zero, one, two, and three. Every sweep closes the jumps and pulls the curve onto the fine answer.
+      - speaker: co_author
+        text: After at most P sweeps, Parareal matches the serial fine solver to machine precision, and smooth diffusive problems converge in just two or three sweeps.
+      - speaker: host
+        text: That sets speedup bound S of P and K strictly below P divided by sweep count K, so fast convergence in small K matters.
+      - speaker: co_author
+        text: Keep coarse solver G much cheaper than fine solver F, and parallel time unlocks real wall-clock speedups when spatial scaling hits its limit.
+      - speaker: host
+        text: From single Euler steps to parallel time, let us compare our solver families on one work-precision chart and tie all six stages together.
+
+  - id: s15_atlas_and_recap
+    kind: manim_2d
+    title: Work-precision Pareto front and six-stage recap
+    duration_s: 68.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Match your time stepper to the physics regime
+    equation: ""
+    manim_scene: scenes/ti_part3_symplectic_pde.py:AtlasAndRecapScene
+    beats:
+      - speaker: co_author
+        text: Every time-stepping choice comes down to one work-precision trade-off, plotting global endpoint error against total solver work W on a log-log Pareto chart.
+      - speaker: host
+        text: Look at our benchmark curves. Forward Euler needs huge work for tight accuracy, while RK4 and third-order Radau sit closest to the bottom-left Pareto corner.
+      - speaker: co_author
+        text: Accuracy alone never picks the winner, because the right method always follows the physics across our six connected stages.
+      - speaker: host
+        text: In stages one and two, we built local and global error bounds, explored three-dimensional stability maps, and climbed to explicit and adaptive Runge-Kutta.
+      - speaker: host
+        text: In stage three, stiffness broke explicit steppers, leading us to L-stable Backward Euler, BDF wedges under Dahlquist's barrier, Radau IIA, and SDIRK schemes.
+      - speaker: co_author
+        text: In stage four, undamped Hamiltonian orbits led us to symplectic Stormer-Verlet that keeps phase area fixed, symmetric Strang operator splitting, and mixed IMEX solvers.
+      - speaker: co_author
+        text: In stage five, we mapped spatial PDE eigenvalues onto stability regions, checked Von Neumann CFL wave dispersion, and parallelized across time with Parareal.
+      - speaker: host
+        text: Stage six gives our atlas. Pick adaptive RK for smooth flows, BDF or Radau for stiff decay, Verlet for long orbits, and IMEX or Parareal for PDEs.
+      - speaker: co_author
+        text: All seventeen hands-on labs in the thirty-six-slide Time Integration studio and the open-source code behind this video are linked in the description below.
+      - speaker: host
+        text: Thanks for walking through time integration and stability with us, and we will see you in the next computational mechanics guide.

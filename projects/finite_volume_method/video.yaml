@@ -1,0 +1,525 @@
+slug: finite_volume_method
+title: How the Finite Volume Method Works
+youtube_title: How the Finite Volume Method Works (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to the finite volume method, from control-volume balance and Gauss divergence to telescoping fluxes, harmonic conductivity, upwind stability, Burgers shocks, Rankine-Hugoniot speed, Godunov solvers, MUSCL limiters, and unstructured meshes.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/finite-volume-method/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_conservation_shocks
+    kind: manim_3d
+    title: Conservation laws and moving shocks
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Balanced face fluxes lock moving shocks
+    equation: \frac{\partial u}{\partial t} + \frac{\partial}{\partial x}\left(\frac{1}{2}u^2\right) = 0
+    manim_scene: scenes/fvm_part1_conservation.py:ConservationShocksScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are walking through the finite volume method together, starting with a three-dimensional fluid box carrying a sharp shock front.
+      - speaker: co_author
+        text: Watch that steep wall of moving fluid enter through the left face and push through the box while face arrows glow on its left and right walls.
+      - speaker: host
+        text: In fluid flow and heat transfer, total mass, momentum, and energy must stay balanced inside every box, even when a steep shock cuts right across it.
+      - speaker: co_author
+        text: To see why that balance matters so much, look at the classic one-dimensional Burgers shock law written right at the bottom of the screen.
+      - speaker: host
+        text: Here u of x and t is the conserved fluid speed, x tracks position along the channel, and t tracks time as the wave moves forward.
+      - speaker: host
+        text: Inside the space derivative sits physical flux f of u, equal to one half u squared, measuring how fast u crosses any cross section.
+      - speaker: co_author
+        text: Now suppose we apply the chain rule and rewrite that shock law in point form, time rate u sub t plus u times space slope u sub x equals zero.
+      - speaker: host
+        text: Watch our real numerical run on a sharp step dropping from left speed u sub L equal to one down to right speed u sub R equal to zero point two.
+      - speaker: co_author
+        text: The red point-form scheme breaks discrete mass balance at the jump, so its front lags well behind the dashed exact shock position x sub s.
+      - speaker: co_author
+        text: Meanwhile, the cyan finite volume method updates each cell average u bar sub i using shared face fluxes across its left and right walls.
+      - speaker: host
+        text: Because every drop leaving one cell enters the next cell with zero loss, the finite volume shock locks onto exact speed s, the average of u sub L and u sub R, equal to zero point six.
+      - speaker: co_author
+        text: To see how this exact bookkeeping starts from pure physical accounting, let us zoom into a single control volume box next.
+
+  - id: s02_control_volume_balance
+    kind: manim_2d
+    title: Control volume balance
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Storage changes by face flow plus source
+    equation: \frac{d}{dt}\int_{\Omega_i} u\, dV = F_L - F_R + \int_{\Omega_i} S\, dV
+    manim_scene: scenes/fvm_part1_conservation.py:ControlVolumeBalanceScene
+    beats:
+      - speaker: host
+        text: Picture one fixed box in space, called control volume Omega sub i, with tiny volume element dV and stored field u inside it.
+      - speaker: co_author
+        text: Keeping track of the whole box, the finite volume method treats this cell like a bank account for mass, heat, or momentum.
+      - speaker: host
+        text: The left side takes the time rate of the volume integral of u inside Omega sub i, tracking how fast stored stuff rises or falls.
+      - speaker: co_author
+        text: On the right side, left inflow F sub L minus right outflow F sub R gives the net flow crossing the box walls.
+      - speaker: co_author
+        text: Inside the box itself, source S per unit volume adds new heat or mass when positive and acts as an internal sink when negative.
+      - speaker: host
+        text: Watch our storage tank fill up smoothly on the chart when inflow F sub L stays larger than outflow F sub R with zero source.
+      - speaker: co_author
+        text: Now raise outflow F sub R until it matches inflow F sub L plus the total source inside the box, and notice how the storage curve goes completely flat.
+      - speaker: host
+        text: That flat line is steady balance, where the time derivative hits zero and net boundary flow cancels the internal source.
+      - speaker: host
+        text: In one dimension, dividing the whole box budget by cell width delta x gives a direct rate equation for the cell average u bar sub i.
+      - speaker: co_author
+        text: Notice that cell average source S bar sub i averages source S across the box, turning a PDE directly into a simple cell balance.
+      - speaker: host
+        text: That one-dimensional inflow minus outflow rule is simple, so how do we carry it into three-dimensional shapes with many faces? Gauss's theorem answers that.
+
+  - id: s03_gauss_divergence
+    kind: manim_3d
+    title: Gauss divergence theorem
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Gauss turns volume divergence into face sums
+    equation: \int_{\Omega_i} \nabla \cdot \mathbf{q}\, dV = \oint_{\partial\Omega_i} \mathbf{q}\cdot\mathbf{n}\, dA \approx \sum_{f} (\mathbf{q}_f \cdot \mathbf{n}_f)\, |f|
+    manim_scene: scenes/fvm_part1_conservation.py:GaussDivergenceScene
+    beats:
+      - speaker: co_author
+        text: Step back into three dimensions and place our control volume Omega sub i inside a cube filled with a moving flux vector field q.
+      - speaker: host
+        text: Here bold q points along the local flow direction, and its divergence, nabla dot q, measures net spreading out per unit volume.
+      - speaker: co_author
+        text: Watch those glowing arrows expand from inside the box when nabla dot q is positive, meaning more flow leaves every tiny volume than enters it.
+      - speaker: host
+        text: Computing that volume integral of divergence directly inside irregular shapes would be hard, so Gauss's divergence theorem hands us a direct shortcut.
+      - speaker: host
+        text: Gauss's theorem turns the volume integral of nabla dot q over Omega sub i into a surface integral over closed boundary partial Omega sub i.
+      - speaker: co_author
+        text: On each surface patch dA, unit normal n points straight out, and dot product q dot n picks out flow crossing that wall.
+      - speaker: host
+        text: Flow gliding sideways along a wall gives zero dot product, so only the part of the flow crossing boundary partial Omega sub i changes what stays inside.
+      - speaker: co_author
+        text: For a discrete cell made of flat faces labeled f, that boundary integral becomes a finite sum over every face of cell Omega sub i.
+      - speaker: co_author
+        text: On each face f, we dot face flux q sub f with unit normal n sub f and multiply by face area, written with bars around f.
+      - speaker: host
+        text: Combining face area and normal into face-area vector S sub f shows a neat geometric check that works on every closed polygon or polyhedron.
+      - speaker: co_author
+        text: Around every closed cell, all vectors S sub f sum to the exact zero vector, which ensures a uniform constant flow adds zero net change.
+      - speaker: host
+        text: Now that we have turned volume balance into face sums, let us step back to one dimension and track cell averages across a mesh.
+
+  - id: s04_cell_averages_faces
+    kind: manim_2d
+    title: Cell averages and face fluxes
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Flat cell bars keep exact total area
+    equation: \bar{u}_i^{n+1} = \bar{u}_i^n - \frac{\Delta t}{\Delta x}\bigl(F_{i+1/2} - F_{i-1/2}\bigr)
+    manim_scene: scenes/fvm_part1_conservation.py:CellAveragesFacesScene
+    beats:
+      - speaker: co_author
+        text: Split a channel from zero to length L into N equal cells of width delta x, bounding cell i between left face x sub i minus half and right face x sub i plus half.
+      - speaker: host
+        text: Inside each cell, the finite volume method stores one flat bar height u bar sub i at time level n across curve u of x.
+      - speaker: co_author
+        text: That height u bar sub i averages u across width delta x, so each flat rectangle holds the exact area under the smooth curve.
+      - speaker: host
+        text: Look at the shaded red excess above each bar and blue shortage below it inside each cell. Those two shaded pieces match and cancel to zero.
+      - speaker: co_author
+        text: Even when we double cell count N to shrink width delta x, summing all bar areas matches the exact integral at every mesh size.
+      - speaker: co_author
+        text: Notice that this area match works just as well across sharp jumps as it does on smooth waves, because an integral never breaks at a step.
+      - speaker: host
+        text: Now march forward by one time step delta t from level n to level n plus one using our control-volume flux balance.
+      - speaker: co_author
+        text: Right at the bottom sits the core update rule. New average u bar sub i equals the old value minus delta t over delta x times net outflow.
+      - speaker: host
+        text: Here right face flux F sub i plus half and left face flux F sub i minus half average physical flow over step delta t.
+      - speaker: co_author
+        text: If more flux leaves through the right face than enters through the left face, the difference is positive and cell average u bar sub i drops.
+      - speaker: host
+        text: And look closely at what happens when we add this update across all N cells side by side. That brings us to telescoping conservation.
+
+  - id: s05_telescoping_conservation
+    kind: manim_2d
+    title: Telescoping flux cancellation
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Shared interior fluxes cancel to exact zero
+    equation: \sum_{i=1}^{N}\bigl(F_{i+1/2} - F_{i-1/2}\bigr) = F_{N+1/2} - F_{1/2}
+    manim_scene: scenes/fvm_part1_conservation.py:TelescopingConservationScene
+    beats:
+      - speaker: co_author
+        text: Line up five finite volume cells in a row, numbered one through N, with shared interior walls sitting between every pair of neighbors.
+      - speaker: host
+        text: Every interior wall stores one single numerical flux value, such as F sub three halves between cell one and cell two.
+      - speaker: co_author
+        text: From cell one's view, F sub three halves flows out through its right wall, so it enters cell one's budget with a minus sign.
+      - speaker: host
+        text: From cell two's view, that exact same number F sub three halves flows in through its left wall, so it enters cell two's budget with a plus sign.
+      - speaker: host
+        text: Now add up the flux balances across all N cells from left to right and watch every interior pair strike through to exact machine zero.
+      - speaker: co_author
+        text: Plus F sub three halves cancels minus F sub three halves, plus F sub five halves cancels minus F sub five halves, all the way down the chain.
+      - speaker: host
+        text: Only the two outer walls survive the sum, leaving leftmost boundary flux F sub one half and rightmost boundary flux F sub N plus one half.
+      - speaker: co_author
+        text: Multiplying each cell average u bar sub i by cell width delta x and adding all N cells defines total discrete mass M at step n.
+      - speaker: host
+        text: Global mass M at the next step changes only by minus delta t times outer outflow minus outer inflow at the two domain walls.
+      - speaker: co_author
+        text: No matter how complex our flux formula gets later, this telescoping cancellation ensures zero fake mass creation inside the mesh to machine precision.
+      - speaker: host
+        text: That completes Part One on exact balance. In Part Two, we build real physical formulas for face flux, starting with steady diffusion.
+
+  - id: s06_diffusive_flux
+    kind: manim_2d
+    title: Diffusive face gradients
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Two cell centers set diffusive face flux
+    equation: F_{i+1/2} = -k\,\frac{\bar{u}_{i+1} - \bar{u}_i}{\Delta x}
+    manim_scene: scenes/fvm_part2_fluxes_shocks.py:DiffusiveFluxScene
+    beats:
+      - speaker: co_author
+        text: Starting Part Two on physical fluxes, consider steady heat conduction or chemical diffusion inside a bar with uniform conductivity k and internal source S.
+      - speaker: host
+        text: By Fourier's law or Fick's law, diffusive flux q pushes heat from hot spots toward cold spots, equal to minus k times the slope du by dx.
+      - speaker: co_author
+        text: Look at face x sub i plus one half sitting halfway between cell center i and neighbor cell center i plus one, separated by width delta x.
+      - speaker: host
+        text: Approximating the face slope by the straight line joining cell averages u bar sub i and u bar sub i plus one gives our two-point flux formula.
+      - speaker: host
+        text: Right face flux equals minus conductivity k times u bar sub i plus one minus u bar sub i, divided by cell width delta x.
+      - speaker: co_author
+        text: Next we plug both right and left diffusive fluxes directly into the steady cell balance, setting net outflow equal to source S sub i times delta x.
+      - speaker: host
+        text: Collecting terms across west cell i minus one, center cell i, and east cell i plus one forms one simple three-point stencil on every interior cell.
+      - speaker: co_author
+        text: Writing face conductance D for k over delta x gives minus D west, plus two D center, minus D east, equal to source S sub i delta x.
+      - speaker: co_author
+        text: At fixed outer walls, the boundary sits half a cell width from the end cell center, so the wall conductance doubles to two D.
+      - speaker: host
+        text: Putting all N cell equations together forms a symmetric tridiagonal matrix that solves in linear time and matches the exact parabolic temperature curve right on screen.
+      - speaker: co_author
+        text: That two-point rule assumed uniform conductivity k everywhere. What happens when two different materials meet right along a shared cell face? Let us test that next.
+
+  - id: s07_harmonic_conductivity
+    kind: manim_2d
+    title: Harmonic conductivity across jumps
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Series half-cells need the harmonic mean
+    equation: k_{i+1/2}^{\mathrm{harm}} = \frac{2 k_1 k_2}{k_1 + k_2}
+    manim_scene: scenes/fvm_part2_fluxes_shocks.py:HarmonicConductivityScene
+    beats:
+      - speaker: host
+        text: Suppose the left half conducts heat fast with k sub one equal to ten, while the right half has lower conductivity k sub two equal to one.
+      - speaker: co_author
+        text: Right at the middle seam where those two materials touch, heat flux must stay continuous while the temperature curve bends sharply with a kink in slope.
+      - speaker: host
+        text: A first guess averages the two conductivities directly with an arithmetic mean, giving half of k sub one plus k sub two, equal to five point five.
+      - speaker: co_author
+        text: Watch our real two-material solver compare that red arithmetic curve against the dashed exact kinked solution across the seam.
+      - speaker: co_author
+        text: The arithmetic mean lets far too much heat leak across the seam, twisting the temperature profile and missing the exact heat flux by a lot.
+      - speaker: host
+        text: Why does the arithmetic mean fail so badly? Look closely at the path from cell center i to neighbor center i plus one across the seam.
+      - speaker: co_author
+        text: Heat flows first through a left half-cell of width delta x over two with k sub one, then in series through a right half-cell with k sub two.
+      - speaker: host
+        text: Setting the left half-cell flux equal to the right half-cell flux lets us solve out the unknown seam temperature u sub f in two lines of algebra.
+      - speaker: co_author
+        text: What drops out is Patankar's harmonic face conductivity, two times k sub one times k sub two divided by k sub one plus k sub two.
+      - speaker: host
+        text: The green harmonic curve locks onto every exact cell center with zero flux error and drops straight to zero whenever either side is an insulator.
+      - speaker: co_author
+        text: With uniform and jump diffusion both solved, it is time to turn on fluid motion and see what advection adds to our face flux.
+
+  - id: s08_upwind_vs_central
+    kind: manim_2d
+    title: Upwind versus central advection
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Moving flow favors the wind-side cell
+    equation: 'F_{i+1/2}^{\mathrm{adv}} = a\, u_{i+1/2}, \quad u_{i+1/2}^{\mathrm{up}} = \bar{u}_i \; (a > 0)'
+    manim_scene: scenes/fvm_part2_fluxes_shocks.py:UpwindVsCentralScene
+    beats:
+      - speaker: host
+        text: Now add a steady background fluid velocity a pushing our scalar field u from left to right alongside diffusion k.
+      - speaker: co_author
+        text: Total steady flux q now holds two pieces, bulk advective transport a times u minus diffusive spreading k times du by dx.
+      - speaker: host
+        text: With u zero on the left and one on the right, fast flow sweeps the temperature rise into a thin boundary layer near the right wall.
+      - speaker: co_author
+        text: Advective face flux equals flow speed a times face value u sub i plus half, so we must estimate u right on the shared cell wall.
+      - speaker: co_author
+        text: Our first choice is central averaging, setting the face value to the simple midpoint average of left cell u bar sub i and right neighbor u bar sub i plus one.
+      - speaker: host
+        text: When flow speed a is gentle compared to diffusion k, central averaging stays smooth and reaches second-order accuracy right on top of the exact curve.
+      - speaker: host
+        text: Now crank flow speed a up to thirty on our ten-cell mesh, and watch the red central curve break into wild sawtooth zigzags dipping below zero.
+      - speaker: co_author
+        text: Why did symmetric averaging fail in fast flow? Because bulk flow carries information with the wind, from the incoming side toward the downwind side.
+      - speaker: host
+        text: Upwind interpolation follows wind direction by taking the face value directly from left wind-side cell u bar sub i whenever flow speed a is positive.
+      - speaker: co_author
+        text: Look at the cyan upwind curve on screen. Every unphysical zigzag goes away at once, though upwind smears the sharp boundary layer slightly with first-order numerical diffusion.
+      - speaker: host
+        text: That raises a clear question. At what exact flow speed does central averaging snap into zigzags? The cell Peclet number gives the exact cutoff.
+
+  - id: s09_peclet_oscillation
+    kind: manim_2d
+    title: Cell Peclet number and wiggles
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Crossing cell Peclet two flips neighbor sign
+    equation: \mathrm{Pe}_\Delta = \frac{a\,\Delta x}{k} \le 2 \iff a_E = \frac{k}{\Delta x}\!\left(1 - \frac{\mathrm{Pe}_\Delta}{2}\right) \ge 0
+    manim_scene: scenes/fvm_part2_fluxes_shocks.py:PecletOscillationScene
+    beats:
+      - speaker: co_author
+        text: Let us plug central advection and two-point diffusion together into the steady cell balance to see the exact matrix weights acting on cell i.
+      - speaker: host
+        text: Rearranging gives center weight a sub P times u bar sub i equal to west weight a sub W times u bar sub i minus one plus east weight a sub E times u bar sub i plus one.
+      - speaker: co_author
+        text: With conductance D equal to k over delta x, west weight a sub W is D plus half a, while east weight a sub E is D minus half a.
+      - speaker: host
+        text: Look closely at that minus sign sitting inside east weight a sub E. Factor out D to show the dimensionless cell Peclet number, written Pe sub delta.
+      - speaker: host
+        text: Cell Peclet number Pe sub delta equals speed a times cell width delta x over diffusivity k, comparing cell convection directly against diffusion.
+      - speaker: co_author
+        text: Using Pe sub delta, east weight a sub E equals D times one minus half Pe sub delta, while center weight a sub P equals the sum of both neighbor weights.
+      - speaker: host
+        text: While Pe sub delta stays at or below two, neither neighbor weight turns negative, so cell u bar sub i stays safely bounded between its neighbors.
+      - speaker: co_author
+        text: Watch our stability bar slide from Pe sub delta equal to one, through the exact cutoff at two, and up to four on the chart above.
+      - speaker: host
+        text: The moment Pe sub delta crosses two, east weight a sub E flips negative, breaking the discrete maximum principle and causing alternating zigzags across the grid.
+      - speaker: co_author
+        text: Two clear fixes restore smooth profiles, either refine width delta x until Pe sub delta drops to two or below, or switch to upwind so every weight stays positive.
+      - speaker: host
+        text: That wraps up linear fluxes in Part Two. Now Part Three enters the nonlinear world where waves change their own speed and steepen into moving shocks.
+
+  - id: s10_burgers_shock
+    kind: manim_2d
+    title: Nonlinear Burgers wave steepening
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Faster crests catch slower troughs into shocks
+    equation: \frac{\partial u}{\partial t} + \frac{\partial}{\partial x}\!\left(\frac{1}{2}u^2\right) = 0, \quad \frac{dx}{dt} = f'(u) = u
+    manim_scene: scenes/fvm_part2_fluxes_shocks.py:BurgersShockScene
+    beats:
+      - speaker: co_author
+        text: Up to now, every fluid parcel rode along at one fixed velocity a. In real gas flow and nonlinear waves, the wave speed depends on u itself.
+      - speaker: host
+        text: Go back to inviscid Burgers conservation, where the time rate of u plus the space derivative of flux f of u equal to one half u squared equals zero.
+      - speaker: co_author
+        text: On smooth parts of the wave, local wave speed dx by dt equals flux slope f prime of u, which for Burgers flux is simply u.
+      - speaker: host
+        text: Start with a smooth sine wave u zero of x equal to half plus half sine of two pi x on a periodic channel from zero to one.
+      - speaker: co_author
+        text: Look at the green speed arrows pinned to the crest and the trough. Tall peaks near height one race rightward fast while low troughs near zero barely move.
+      - speaker: co_author
+        text: Watch our finite volume run march forward in time as the high crest leans forward and catches up to the slower trough ahead of it.
+      - speaker: host
+        text: Every smooth wave with a falling downward slope breaks at finite breaking time t sub b, minus one over the most negative starting slope u zero prime.
+      - speaker: co_author
+        text: For our sine wave going from zero to one, the steepest drop is minus pi, so breaking time t sub b equals one over pi, roughly zero point three two.
+      - speaker: host
+        text: Watch the downward slope turn completely vertical just past t equals zero point three two, snapping a smooth curve into a sharp vertical shock cliff.
+      - speaker: host
+        text: Past breaking time t sub b, ordinary derivatives blow up right on the cliff, so differential point equations can no longer tell us where the wave goes next.
+      - speaker: co_author
+        text: Even so, the finite volume integral curve keeps gliding forward while holding total area constant to machine precision right across the cliff.
+      - speaker: host
+        text: How fast does that vertical cliff travel once it forms, and why must a solver match that exact speed? The Rankine-Hugoniot jump law answers both.
+
+  - id: s11_rankine_hugoniot
+    kind: manim_2d
+    title: Rankine-Hugoniot jump law
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Integral balance locks the exact shock speed
+    equation: s = \frac{f(u_R) - f(u_L)}{u_R - u_L} = \frac{[\![f(u)]\!]}{[\![u]\!]}
+    manim_scene: scenes/fvm_part3_limiters_meshes.py:RankineHugoniotScene
+    beats:
+      - speaker: co_author
+        text: Place a sharp jump at x equals zero between constant left state u sub L and right state u sub R, and draw rays in space-time x, t.
+      - speaker: host
+        text: When left speed u sub L is larger than right speed u sub R, like one point four on the left and zero point two on the right, faster blue rays collide into slower gold rays.
+      - speaker: host
+        text: Applying integral conservation over a thin space-time box crossing the moving jump locks shock speed s to the jump in flux divided by the jump in state.
+      - speaker: co_author
+        text: Writing double brackets for right minus left, Rankine-Hugoniot sets shock speed s equal to the jump in flux f divided by the jump in u.
+      - speaker: host
+        text: For Burgers flux half u squared, factoring cancels the jump and leaves shock speed s equal to the mean of u sub L and u sub R, giving zero point eight here.
+      - speaker: co_author
+        text: Rays from both sides feed straight into the red shock line, satisfying Lax's entropy check with left speed f prime of u sub L above s and right speed f prime of u sub R below s.
+      - speaker: host
+        text: That exact jump speed explains why our non-conservative point scheme failed back in Scene One, because breaking telescoping flux balance breaks the Rankine-Hugoniot speed.
+      - speaker: co_author
+        text: Now flip the jump so left state u sub L sits below right state u sub R, stepping from minus zero point four to plus one point four.
+      - speaker: co_author
+        text: Now the left and right wave rays fan apart, opening an empty wedge between boundary rays x equals u sub L t and u sub R t.
+      - speaker: host
+        text: Physics fills that wedge smoothly with a continuous rarefaction fan where u equals x over t, linking left state u sub L gently up to u sub R.
+      - speaker: co_author
+        text: For Burgers flow, every jump between two different states gives either a colliding shock or a smooth spreading fan, with zero guesswork needed.
+      - speaker: host
+        text: Sergei Godunov saw a clever way to use this exact two-state solution at every single face of a finite volume mesh. Let us build his solver next.
+
+  - id: s12_godunov_riemann
+    kind: manim_2d
+    title: Godunov Riemann solver
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Face jumps give the exact Godunov flux
+    equation: F_{i+1/2}^{G} = f\bigl(u^*(u_L, u_R)\bigr)
+    manim_scene: scenes/fvm_part3_limiters_meshes.py:GodunovRiemannScene
+    beats:
+      - speaker: co_author
+        text: Zoom onto one shared face x sub i plus half separating flat left cell state u sub L from flat right cell state u sub R.
+      - speaker: host
+        text: Godunov's bold idea is to treat every cell face as its own small Riemann jump problem over the coming time step delta t.
+      - speaker: co_author
+        text: Because local waves spread along straight rays from the face, the state right along the fixed wall x over t equals zero stays constant during step delta t.
+      - speaker: host
+        text: Call that wall value Riemann interface state u star, and plug it into physical flux f to define Godunov flux F superscript G equals f of u star.
+      - speaker: host
+        text: For bowl-shaped Burgers flux half u squared, that Godunov flux follows one simple min-or-max rule right on the flux parabola shown on the left.
+      - speaker: co_author
+        text: First check a right-moving shock with left state one point two and right state minus zero point four, giving positive shock speed zero point four.
+      - speaker: host
+        text: Because the shock sweeps rightward across the wall, left state u sub L fills the face, maximizing f over the span to give flux zero point seven two.
+      - speaker: co_author
+        text: Now flip to a sonic rarefaction fan spanning from left state minus zero point nine across zero up to right state plus one point one.
+      - speaker: co_author
+        text: The fan spreads both ways across the fixed wall, pinning interface state u star at the parabola bottom where u star is zero and flux drops to zero.
+      - speaker: host
+        text: Putting both cases together, Godunov's flux handles left shocks, right shocks, and sonic fans on its own with zero extra tuning and exact conservation.
+      - speaker: co_author
+        text: There is just one catch. Flat piecewise-constant bars inside every cell keep Godunov's basic method at first-order accuracy, which still rounds sharp corners slightly.
+      - speaker: host
+        text: How do we tilt each flat bar into a sharp linear slope for second-order accuracy without triggering wild wiggles? That is where MUSCL limiters come in.
+
+  - id: s13_muscl_limiters
+    kind: manim_2d
+    title: MUSCL slopes and TVD limiters
+    duration_s: 92.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Limited linear slopes stay sharp and monotone
+    equation: u_{i+1/2}^{L} = \bar{u}_i + \frac{1}{2}\,\psi(r_i)\,(\bar{u}_i - \bar{u}_{i-1})
+    manim_scene: scenes/fvm_part3_limiters_meshes.py:MusclLimitersScene
+    beats:
+      - speaker: co_author
+        text: To jump from first-order flat bars to crisp second-order accuracy, van Leer's MUSCL reconstruction tilts each cell bar into a linear ramp while keeping its cell average unchanged.
+      - speaker: host
+        text: The left-side state at right face x sub i plus half, u superscript L, starts at cell average u bar sub i and adds half of limiter psi of r sub i times the backward jump u bar sub i minus u bar sub i minus one.
+      - speaker: co_author
+        text: Here slope ratio r sub i divides the forward jump u bar sub i plus one minus u bar sub i by the backward jump behind cell i.
+      - speaker: host
+        text: On a smooth ramp, both jumps nearly match so ratio r sits near one, while at a sharp peak the jumps flip sign and r turns negative.
+      - speaker: co_author
+        text: Watch our real advection benchmark push both a sharp square block and a smooth hump across eighty-four cells using four different slope choices.
+      - speaker: co_author
+        text: First-order Godunov sets limiter weight psi to zero everywhere, staying completely free of overshoots while rounding off the sharp corners of the square block.
+      - speaker: host
+        text: Turning on an unlimited linear slope with psi equal to one sharpens the edges, but red overshoots and undershoots pop up right beside the square cliff.
+      - speaker: co_author
+        text: To block new wiggles, a total variation diminishing, or TVD, scheme keeps total variation TV, the sum of all absolute jumps between neighbor cells, from ever growing from step n to n plus one.
+      - speaker: host
+        text: Plotting limiter psi of r against ratio r gives Sweby's shaded wedge. Any curve passing through the coordinate one comma one and staying inside that wedge keeps second-order smooth accuracy and stays strictly TVD.
+      - speaker: host
+        text: Right at peaks where r is zero or negative, every TVD limiter drops to zero, falling back gently to safe first-order flat bars on the cliff.
+      - speaker: co_author
+        text: Minmod follows the lower edge for strong damping, superbee rides the top edge for razor-sharp steps, and van Leer glides smoothly through the middle.
+      - speaker: host
+        text: Watch van Leer and superbee carry both the sharp square step and the smooth hump forward with zero overshoots and non-growing total variation.
+      - speaker: co_author
+        text: That completes one-dimensional high-resolution fluxes. Now let us lift our entire control-volume method into three-dimensional unstructured polygonal meshes.
+
+  - id: s14_unstructured_polygons
+    kind: manim_3d
+    title: Unstructured polygonal cells and skewness
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Face splits fix skewness on any polygon
+    equation: \mathbf{S}_f = \mathbf{E}_f + \mathbf{T}_f, \quad \mathbf{E}_f = \frac{|\mathbf{S}_f|^2}{\mathbf{d}_{PN}\cdot\mathbf{S}_f}\,\mathbf{d}_{PN}
+    manim_scene: scenes/fvm_part3_limiters_meshes.py:UnstructuredPolygonsScene
+    beats:
+      - speaker: host
+        text: Real engineering parts like turbine blades, airfoils, and curved pipes rarely fit onto tidy square grids, so industrial codes pack them with triangles, prisms, and Voronoi polygons.
+      - speaker: co_author
+        text: Look at our three-dimensional hexagonal control-volume prism P standing beside its shared-face neighbor prism N inside the reference cube.
+      - speaker: host
+        text: Because Gauss's sum uses only face-area vectors S sub f equal to face area times normal n sub f, exact balance works on any closed polygon or three-dimensional cell.
+      - speaker: co_author
+        text: On a clean orthogonal Voronoi cell, centroid connector vector d sub P N from center P to neighbor N lines up straight with face vector S sub f.
+      - speaker: co_author
+        text: There, tilt angle theta sub f is zero, so the simple two-point slope u bar sub N minus u bar sub P divided by length d sub P N needs no skew fix.
+      - speaker: host
+        text: Now shear the three-dimensional prisms to fit a curved wall, tilting connector d sub P N away from face vector S sub f by angle theta sub f.
+      - speaker: co_author
+        text: Because the two-point jump measures slope only along tilted connector d sub P N, ignoring angle theta sub f creates a real diffusive flux error across the face.
+      - speaker: host
+        text: Finite volume solvers fix this using the over-relaxed split, breaking face vector S sub f into aligned vector E sub f plus cross-diffusion skew vector T sub f.
+      - speaker: host
+        text: Aligned vector E sub f points along connector d sub P N using the squared length of S sub f divided by d sub P N dot S sub f, leaving skew vector T sub f.
+      - speaker: co_author
+        text: Aligned part E sub f stays inside the sparse main matrix for stable solves, while skew part T sub f dots with the averaged face gradient nabla u bar sub f on the right side.
+      - speaker: host
+        text: Even on heavily skewed cells, summing all face vectors S sub f around cell P still hits zero to machine precision, keeping conservation exact on any complex shape.
+      - speaker: co_author
+        text: Let us step back now and connect every link in our finite volume chain from first principles to high-resolution solvers.
+
+  - id: s15_tvd_and_recap
+    kind: manim_2d
+    title: Full FVM roadmap and hands-on studio
+    duration_s: 64.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Explore the full eighteen-slide finite volume studio
+    equation: ""
+    manim_scene: scenes/fvm_part3_limiters_meshes.py:FvmRecapCtaScene
+    beats:
+      - speaker: host
+        text: Look back across the full four-stage finite volume path we built together from a single conservation law to complex three-dimensional meshes.
+      - speaker: co_author
+        text: In Stage One, we wrote balance on each control volume, used Gauss's theorem to form face sums, and watched interior fluxes telescope to exact zero.
+      - speaker: co_author
+        text: Because every shared face passes one single flux number between neighbors, total mass stays locked to machine precision on every mesh size.
+      - speaker: host
+        text: In Stage Two, we built two-point diffusive fluxes, used Patankar's harmonic mean across conductivity jumps, and linked upwind stability to the exact cell Peclet cutoff at two.
+      - speaker: host
+        text: In Stage Three, we entered nonlinear Burgers waves, locked shock speeds with the Rankine-Hugoniot jump law, and solved local face jumps with Godunov's exact Riemann flux.
+      - speaker: co_author
+        text: Finally, in Stage Four, we sharpened waves with MUSCL limiters inside Sweby's TVD wedge and corrected face skewness across any three-dimensional polygonal mesh.
+      - speaker: host
+        text: Seeing how each flux balance works clicks even faster when you drag cell counts, Peclet numbers, shock jumps, slope limiters, and mesh skewness yourself.
+      - speaker: co_author
+        text: All sixteen hands-on finite volume labs across the eighteen-slide studio and the open-source code behind this video are linked right in the description below.
+      - speaker: host
+        text: Try testing the arithmetic versus harmonic seam or pushing the cell Peclet slider straight past two to watch every theorem come alive in real time.
+      - speaker: co_author
+        text: Thanks for walking through the finite volume method with us, and we will see you in the next computational mechanics guide.

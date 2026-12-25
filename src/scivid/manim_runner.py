@@ -390,8 +390,17 @@ def _build_scene_classes():
             self.beats = _load_beats_timings()
             self.camera.background_color = _hex_to_manim(manim, self.tokens["bg"])
             self._used_s = 0.0
+            self._ambient_active = False
             self.font_name = FONT_NAME
             self.font_size = int(self.tokens.get("font_size", FONT_SIZE))
+
+        def begin_ambient_camera_rotation(self, rate=0.02, about="theta"):
+            self._ambient_active = True
+            return super().begin_ambient_camera_rotation(rate=rate, about=about)
+
+        def stop_ambient_camera_rotation(self, about="theta"):
+            self._ambient_active = False
+            return super().stop_ambient_camera_rotation(about=about)
 
         def beat_window(self, idx, total_beats=4):
             if 0 <= int(idx) < len(self.beats):
@@ -408,7 +417,7 @@ def _build_scene_classes():
             if animations:
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt)
+                self.wait(dt, frozen_frame=(not self._ambient_active))
             self._used_s += dt
             return dt
 
@@ -424,12 +433,12 @@ def _build_scene_classes():
                     rem = dt - anim_dt
                     min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
                     if rem >= min_frame_s:
-                        self.wait(rem)
+                        self.wait(rem, frozen_frame=(not self._ambient_active))
                         self._used_s += rem
                     return dt
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt)
+                self.wait(dt, frozen_frame=(not self._ambient_active))
             self._used_s += dt
             return dt
 
@@ -487,7 +496,7 @@ def _build_scene_classes():
             remain = self.cue_seconds() - self._used_s
             min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
             if remain >= min_frame_s:
-                self.wait(remain)
+                self.wait(remain, frozen_frame=(not self._ambient_active))
                 self._used_s += remain
             return remain
 
@@ -502,8 +511,17 @@ def _build_scene_classes():
             self.beats = _load_beats_timings()
             self.camera.background_color = _hex_to_manim(manim, self.tokens["bg"])
             self._used_s = 0.0
+            self._ambient_active = False
             self.font_name = FONT_NAME
             self.font_size = int(self.tokens.get("font_size", FONT_SIZE))
+
+        def begin_ambient_camera_rotation(self, rate=0.02, about="theta"):
+            self._ambient_active = True
+            return super().begin_ambient_camera_rotation(rate=rate, about=about)
+
+        def stop_ambient_camera_rotation(self, about="theta"):
+            self._ambient_active = False
+            return super().stop_ambient_camera_rotation(about=about)
 
         def beat_window(self, idx, total_beats=4):
             if 0 <= int(idx) < len(self.beats):
@@ -520,7 +538,7 @@ def _build_scene_classes():
             if animations:
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt)
+                self.wait(dt, frozen_frame=(not self._ambient_active))
             self._used_s += dt
             return dt
 
@@ -536,12 +554,12 @@ def _build_scene_classes():
                     rem = dt - anim_dt
                     min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
                     if rem >= min_frame_s:
-                        self.wait(rem)
+                        self.wait(rem, frozen_frame=(not self._ambient_active))
                         self._used_s += rem
                     return dt
                 self.play(*animations, run_time=dt, **kwargs)
             else:
-                self.wait(dt)
+                self.wait(dt, frozen_frame=(not self._ambient_active))
             self._used_s += dt
             return dt
 
@@ -599,7 +617,7 @@ def _build_scene_classes():
             remain = self.cue_seconds() - self._used_s
             min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
             if remain >= min_frame_s:
-                self.wait(remain)
+                self.wait(remain, frozen_frame=(not self._ambient_active))
                 self._used_s += remain
             return remain
 
