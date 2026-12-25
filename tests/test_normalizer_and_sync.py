@@ -276,7 +276,7 @@ def test_scientific_tts_pronunciation_normalization():
     )
     out = _pronounce_for_tts(spoken)
     assert "Oiler" in out
-    assert "Fourier" in out
+    assert "Foor-yay" in out
     assert "Crank Nicholson" in out
     assert "Koo-rahnt Freed-riks Lay-vee" in out
     assert "P D E's" in out

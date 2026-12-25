@@ -1,0 +1,521 @@
+slug: tpu_gpu_computing
+title: How CPUs, GPUs, TPUs, and Quantum Computers Work
+youtube_title: How CPUs, GPUs, TPUs, and Quantum Computers Work (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to modern computing hardware, from the clock heat wall, chip silicon budgets, CPU pipelines, caches, and Amdahl's law to GPU warps, SM occupancy, 3D TPU systolic arrays, memory coalescing, Roofline limits, FlashAttention, floating-point formats, mixed precision, multi-chip collectives, 1F1B pipelines, compiler fusion, and 3D Bloch sphere quantum computing.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/tpu-gpu-computing/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_clock_wall_die_budget_3d
+    kind: manim_3d
+    title: The clock heat wall and 3D chip area budget
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Heat stopped faster clocks so chips specialized silicon
+    equation: 'P \propto C V^2 f'
+    manim_scene: scenes/hw_part1_cpu_gpu_tpu.py:ClockWallDieBudget3DScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring how CPUs, GPUs, TPUs, and quantum processors solve six different bottlenecks in modern computing.
+      - speaker: co_author
+        text: For decades, engineers made programs faster simply by raising one processor clock speed f inside a single silicon chip.
+      - speaker: host
+        text: That era ended when dynamic heat power P proportional to capacitance C times squared voltage V times frequency f hit a wall.
+      - speaker: co_author
+        text: Here capacitance C measures the charge stored per volt, voltage V drives each transistor switch, and frequency f counts clock ticks per second.
+      - speaker: host
+        text: Pushing frequency f higher also needs higher voltage V, so power surges roughly like the cube of clock speed and overheats silicon.
+      - speaker: host
+        text: Watch our three-dimensional thermal chart inside the box as one fast core shoots straight past the red heat ceiling near five gigahertz.
+      - speaker: co_author
+        text: Meanwhile, sixteen slower cores running at two gigahertz stay safely under the ceiling while completing far more total work each second.
+      - speaker: host
+        text: Because heat stopped single clocks from climbing, hardware designers began spending the same silicon chip area in three different ways.
+      - speaker: co_author
+        text: Rotate our 3D chip block to compare silicon area across a server CPU, a datacenter GPU, and a custom TPU.
+      - speaker: co_author
+        text: The CPU gives seventy percent of its area to control logic and fast caches, leaving little space for dense matrix math.
+      - speaker: host
+        text: GPUs shrink control circuits to pack thousands of parallel cores, while TPUs give forty percent of their silicon to matrix grids.
+      - speaker: co_author
+        text: Let's start with the first chip design and see how CPUs finish tricky single-thread tasks as quickly as possible.
+
+  - id: s02_cpu_latency_amdahl
+    kind: manim_2d
+    title: CPU pipelines, caches, and Amdahl's law
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Pipelines and caches cut wait time before limits
+    equation: 'T_{\mathrm{avg}} = t_{\mathrm{hit}} + m\, t_{\mathrm{miss}}, \quad S(P) = \frac{1}{(1 - f) + f / P}'
+    manim_scene: scenes/hw_part1_cpu_gpu_tpu.py:CpuLatencyAmdahlScene
+    beats:
+      - speaker: host
+        text: Inside a CPU core, instructions move through five assembly-line stages called fetch, decode, execute, memory, and writeback, retiring one per cycle.
+      - speaker: co_author
+        text: When clean code flows without surprises, the instructions-per-cycle rate IPC stays right at one with every single pipeline stage busy.
+      - speaker: host
+        text: Branching code breaks that smooth rhythm whenever the predictor guesses the wrong path, flushing in-flight work and leaving idle red bubbles.
+      - speaker: host
+        text: Even with clean branches, a fast pipeline stalls if it has to wait two hundred cycles for data from main RAM.
+      - speaker: co_author
+        text: CPUs solve that wait with tiny nearby L1, L2, and L3 caches sitting right next to the core logic.
+      - speaker: host
+        text: Average wait time T sub avg adds fast hit time t sub hit to miss rate m times miss penalty t sub miss.
+      - speaker: co_author
+        text: Keeping miss rate m near one percent cuts average wait from two hundred cycles down to six cycles, keeping the pipeline fed.
+      - speaker: co_author
+        text: Once one core is fast, can we simply add P CPU cores together and scale our program speed without limit?
+      - speaker: host
+        text: Amdahl's law gives speedup S of P equal to one over serial fraction one minus f plus parallel share f divided by P.
+      - speaker: co_author
+        text: Look at the coral curve for ninety percent parallel code, where the remaining ten percent serial work caps speedup at ten times.
+      - speaker: host
+        text: When parallel share f nears one hundred percent, we can trade big CPU caches for thousands of parallel GPU threads.
+
+  - id: s03_gpu_simt_warps_divergence
+    kind: manim_2d
+    title: GPU SIMT warps, branch divergence, and latency hiding
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: GPUs run thirty-two threads together to hide waits
+    equation: '\eta_{\mathrm{warp}} = \frac{1}{N_p}\sum_{p=1}^{N_p} \frac{|M_p|}{32}, \quad W_{\mathrm{req}} = L_{\mathrm{mem}} R_{\mathrm{issue}}'
+    manim_scene: scenes/hw_part1_cpu_gpu_tpu.py:GpuSimtWarpsScene
+    beats:
+      - speaker: co_author
+        text: To skip giant branch predictors, a GPU shares one control unit across thirty-two threads grouped into one warp.
+      - speaker: host
+        text: This Single Instruction Multiple Threads design lets all thirty-two lanes execute the same instruction at once across different array elements.
+      - speaker: co_author
+        text: Watch what happens when an if-else condition splits that warp so half the threads take path A and half take path B.
+      - speaker: co_author
+        text: Because one control unit issues only one instruction per tick, the warp runs path A with path B masked off, then swaps.
+      - speaker: host
+        text: Warp efficiency eta sub warp averages active thread count M sub p divided by thirty-two across all N sub p serialized branch paths.
+      - speaker: co_author
+        text: A simple two-way branch split drops active lane efficiency right to fifty percent, cutting useful math rate directly in half.
+      - speaker: host
+        text: Now suppose our warp stays uniform with zero branch splits, so every lane reads data together from slow off-chip memory.
+      - speaker: host
+        text: Without giant CPU caches to prevent misses, how does a GPU keep its math units busy during a long off-chip memory wait?
+      - speaker: co_author
+        text: A GPU keeps many warps loaded in hardware registers and switches to another ready warp on the very next clock cycle.
+      - speaker: host
+        text: By Little's law, required warps W sub req equals memory wait latency L sub mem times scheduler warp issue rate R sub issue.
+      - speaker: co_author
+        text: Look at our right utilization curve rising smoothly with active warps, which raises a key question about what limits active warp count.
+
+  - id: s04_gpu_sm_occupancy_scheduling
+    kind: manim_2d
+    title: GPU streaming multiprocessor occupancy and workspace limits
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Registers and scratchpad memory cap active GPU warps
+    equation: 'B_{\mathrm{SM}} = \min\!\left(\left\lfloor\frac{R}{r T_b}\right\rfloor, \left\lfloor\frac{S}{s_b}\right\rfloor, \left\lfloor\frac{W_{\max}}{\lceil T_b / 32\rceil}\right\rfloor, B_{\max}\right), \quad \mathrm{Occ} = \frac{B_{\mathrm{SM}}\lceil T_b / 32\rceil}{W_{\max}}'
+    manim_scene: scenes/hw_part1_cpu_gpu_tpu.py:GpuSmOccupancyScene
+    beats:
+      - speaker: host
+        text: Every GPU is built from dozens of independent compute engines called Streaming Multiprocessors, each holding fixed fast workspace on silicon.
+      - speaker: co_author
+        text: Each streaming multiprocessor owns a fixed register budget R, a fast shared-memory scratchpad S, and a ceiling of B sub max blocks.
+      - speaker: host
+        text: When we launch thread blocks of T sub b threads, each thread claims r registers and each block claims s sub b scratchpad bytes.
+      - speaker: host
+        text: Active blocks B SM take the lowest cap across registers R, scratchpad S, warp slots W max over block warps, and B max.
+      - speaker: co_author
+        text: Occupancy then divides active warps, B-S-M times the ceiling of T-B over thirty-two, by the hardware warp limit W-max.
+      - speaker: host
+        text: Watch our real Hopper streaming multiprocessor curve on the left as registers per thread r climbs from sixteen up to one hundred sixty.
+      - speaker: co_author
+        text: Notice those sharp stair-step cliffs whenever adding just a few registers pushes one full thread block right off the core.
+      - speaker: co_author
+        text: On the right panel, increasing shared-memory demand s sub b per block carves out the exact same discrete occupancy staircase.
+      - speaker: host
+        text: In the sixty-four warp slot grid below, you can see how choosing balanced block sizes fills slots without spilling registers into slow memory.
+      - speaker: co_author
+        text: Practical tuning often favors moderate occupancy with strong on-chip data reuse over one hundred percent occupancy with cramped per-thread registers.
+      - speaker: host
+        text: Even on a busy GPU, warp schedulers still spend power picking instructions, so Google built a chip that removes warp scheduling entirely.
+
+  - id: s05_tpu_systolic_array_3d
+    kind: manim_3d
+    title: TPU systolic arrays and GPU Tensor Core tiles
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Systolic grids pass data neighbor-to-neighbor in lockstep
+    equation: 'C_{ij} = \sum_{k=1}^{K} A_{ik} B_{kj}, \quad I_{\mathrm{MXU}} = \frac{N}{b}, \quad T = 2N + M - 1'
+    manim_scene: scenes/hw_part1_cpu_gpu_tpu.py:TpuSystolicArray3DScene
+    beats:
+      - speaker: co_author
+        text: Step back inside our 3D box to see a TPU Matrix Multiply Unit, called an MXU, running matrix product C equals A times B.
+      - speaker: host
+        text: Each output entry C sub i j sums input A sub i k times stationary weight B sub k j across inner dimension K.
+      - speaker: co_author
+        text: Here each glowing 3D block holds one weight B sub k j fixed in place while input rows A flow in from the left.
+      - speaker: host
+        text: On every clock tick, each cell multiplies its local weight by the arriving input, adds the partial sum above, and passes results downward.
+      - speaker: co_author
+        text: Because neighbor cells hand off numbers directly along short wires, the systolic array skips shared-memory reads and removes dynamic warp schedulers completely.
+      - speaker: co_author
+        text: Watch the diagonal active wave march across our 3D blocks in cycle-accurate simulation until every output entry finishes with zero error.
+      - speaker: host
+        text: For an N-by-N systolic grid with b bytes per number, steady-state data reuse I sub MXU equals N divided by b operations per byte.
+      - speaker: co_author
+        text: Streaming M input rows takes T equal to two N plus M minus one total clock cycles to fill, compute, and empty the grid.
+      - speaker: host
+        text: Rotate our 3D array and notice why large batches matter, because sending many rows M hides the two N minus one startup wave.
+      - speaker: host
+        text: Look at tile sizes on the right chart, comparing small sixteen-by-sixteen GPU Tensor Cores with a huge one-twenty-eight-wide TPU grid.
+      - speaker: co_author
+        text: Small GPU tiles waste little padding on irregular sizes, while large TPU grids deliver top efficiency on smooth shapes aligned to one twenty eight.
+      - speaker: host
+        text: Whether you run GPU Tensor Cores or TPU systolic arrays, both starve immediately unless off-chip memory feeds them fast enough, our next bottleneck.
+
+  - id: s06_memory_ladder_banks
+    kind: manim_2d
+    title: The memory speed ladder, coalescing, and bank jams
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Fast on-chip memory beats slow off-chip bandwidth
+    equation: '\eta_{\mathrm{coal}} = \frac{1}{N_{\mathrm{trans}}}, \quad b_t = (\mathrm{offset} + t \cdot s) \bmod 32'
+    manim_scene: scenes/hw_part2_memory_precision.py:MemoryLadderBanksScene
+    beats:
+      - speaker: co_author
+        text: Look at the memory speed ladder on the left, climbing from slow off-chip HBM up through L2 cache and SRAM to registers.
+      - speaker: host
+        text: Off-chip High-Bandwidth Memory holds eighty gigabytes at roughly three terabytes per second, while on-chip SRAM runs ten times faster right beside compute units.
+      - speaker: co_author
+        text: Getting full HBM speed starts with how a thirty-two-thread warp requests addresses from main memory in one hundred twenty-eight byte blocks.
+      - speaker: host
+        text: Coalescing efficiency eta sub coal equals one over N sub trans, where N sub trans counts separate memory blocks fetched for one warp.
+      - speaker: host
+        text: When warp threads read neighboring words with step size s equal to one, hardware merges all thirty-two loads into one single transaction.
+      - speaker: co_author
+        text: Jumping across memory with a wide step size forces up to thirty-two separate trips, wasting over ninety-five percent of precious memory bandwidth.
+      - speaker: host
+        text: Once bytes arrive in fast on-chip shared memory, thirty-two parallel memory banks serve all thirty-two warp lanes at the same tick.
+      - speaker: co_author
+        text: Thread t hits bank index b sub t equal to base offset plus t times step size s, modulo thirty-two.
+      - speaker: host
+        text: Look at the red bar spike on the right when step size s equals thirty-two, jamming all thirty-two threads onto bank zero serially.
+      - speaker: co_author
+        text: Adding just one extra padding word per row shifts step size to thirty-three, spreading all thirty-two threads across separate banks with zero jam.
+      - speaker: host
+        text: Now that we know how memory speed and math speed behave alone, let's join both limits on one famous visual chart.
+
+  - id: s07_roofline_arithmetic_intensity
+    kind: manim_2d
+    title: The Roofline performance model and arithmetic intensity
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Arithmetic intensity splits memory-bound from compute-bound work
+    equation: 'P(I) = \min\!\left(P_{\mathrm{peak}},\, I \cdot B_{\mathrm{HBM}}\right), \quad I^* = \frac{P_{\mathrm{peak}}}{B_{\mathrm{HBM}}}'
+    manim_scene: scenes/hw_part2_memory_precision.py:RooflineModelScene
+    beats:
+      - speaker: co_author
+        text: Every algorithm asks for two scarce hardware resources, floating-point math operations and bytes moved between off-chip memory and the compute die.
+      - speaker: host
+        text: Arithmetic intensity I divides total math operations by total bytes moved, measuring how much useful work you get from every single byte.
+      - speaker: co_author
+        text: The Roofline ceiling P of I equals the smaller of peak math P peak and intensity I times HBM bandwidth B HBM.
+      - speaker: host
+        text: On this log-log chart, that minimum draws a sloped memory ramp on the left and a flat compute roof on the right.
+      - speaker: co_author
+        text: Those two walls meet at hardware balance point I star, equal to peak math P peak divided by HBM bandwidth B HBM.
+      - speaker: co_author
+        text: Any kernel with intensity I below I star sits memory-bound on the ramp, meaning faster math units will not speed it up at all.
+      - speaker: host
+        text: Compare our real Roofline ceilings across a server CPU, an H100 GPU, a B200 GPU, and a TPU v5p in sixteen-bit math.
+      - speaker: co_author
+        text: Modern accelerators push I star near two hundred to three hundred operations per byte, needing massive data reuse to reach peak speed.
+      - speaker: host
+        text: Plot real kernels along the H100 roof and notice sparse matrix-vector multiply and vector sums sitting far down the left memory ramp.
+      - speaker: host
+        text: Single-token AI decode stays memory-bound too, while large-batch dense matrix multiply climbs straight past I star onto the flat compute roof.
+      - speaker: co_author
+        text: For M-by-K times K-by-N products using b-byte numbers, raising batch M pushes work right past I star by reusing every loaded weight.
+      - speaker: host
+        text: But how do real fast kernels actually reach high intensity I in practice? They break work into tiles inside fast on-chip SRAM.
+
+  - id: s08_sram_tiling_flash_attention
+    kind: manim_2d
+    title: On-chip SRAM tiling and IO-aware FlashAttention
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Tiling in fast SRAM slashes off-chip memory traffic
+    equation: 'I_{\mathrm{tile}} \approx \frac{T}{b}, \quad \mathrm{HBM}_{\mathrm{flash}} = \Theta\!\left(\frac{N^2 d^2}{M_{\mathrm{SRAM}}}\right)'
+    manim_scene: scenes/hw_part2_memory_precision.py:SramTilingFlashAttentionScene
+    beats:
+      - speaker: co_author
+        text: A naive matrix multiply reads a full row and column from HBM for every output, wasting bandwidth and stalling low on the roofline.
+      - speaker: host
+        text: Tiling fixes this by loading small T-by-T blocks of b-byte numbers into fast on-chip SRAM and multiplying them many times before dropping them.
+      - speaker: co_author
+        text: Holding T-by-T blocks on chip lifts arithmetic intensity I sub tile to roughly T divided by b, cutting HBM traffic by factor T.
+      - speaker: co_author
+        text: That exact same tiling trick sparked a major breakthrough in modern Transformers when standard self-attention hit a steep memory wall.
+      - speaker: host
+        text: Standard attention multiplies query Q and key K into a giant N-by-N score table for sequence length N and writes it to slow HBM.
+      - speaker: co_author
+        text: Writing and reading that N-by-N score matrix makes standard attention memory traffic grow as N squared with sequence length N, slowing long contexts.
+      - speaker: host
+        text: FlashAttention keeps small query, key, and value tiles strictly inside on-chip workspace M sub SRAM so the giant N-by-N table never touches HBM.
+      - speaker: host
+        text: To avoid needing the whole row at once for softmax, FlashAttention tracks running row maximum m and running normalizer l across blocks.
+      - speaker: co_author
+        text: Every time a new key block arrives, those running statistics rescale past partial sums exactly, matching standard attention to machine precision with zero approximation.
+      - speaker: host
+        text: On the right log chart, FlashAttention cuts HBM traffic, scaling as N squared d squared over M SRAM for head width d.
+      - speaker: co_author
+        text: Tiling cuts data movement sharply, and we can push speed even further by using fewer bits to store each decimal number.
+
+  - id: s09_floating_point_precision
+    kind: manim_2d
+    title: Floating-point formats and scientific precision
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Fewer bits boost speed while trading range
+    equation: 'x = (-1)^s \cdot 2^{e - \mathrm{bias}} \cdot \left(1 + m \cdot 2^{-M}\right), \quad \epsilon_{\mathrm{mach}} = 2^{-M}'
+    manim_scene: scenes/hw_part2_memory_precision.py:FloatingPointPrecisionScene
+    beats:
+      - speaker: host
+        text: Every floating-point number x packs three bit fields, a sign bit s, an exponent e with bias, and an M-bit mantissa m.
+      - speaker: co_author
+        text: Sign s picks plus or minus, exponent e sets the power-of-two scale range, and mantissa width M sets the fine decimal detail.
+      - speaker: host
+        text: Machine epsilon, equal to two to the minus M, marks the smallest relative step next to one that a format can tell apart.
+      - speaker: co_author
+        text: Look at our grouped bit-layout bars comparing FP64, FP32, BF16, FP16, and the two eight-bit formats E4M3 and E5M2.
+      - speaker: co_author
+        text: Cutting a format from sixty-four bits down to sixteen bits quadruples numbers moved per byte and packs far more math units on silicon.
+      - speaker: host
+        text: Notice the clever trade between FP16 and BF16, which both use sixteen bits total while dividing exponent and mantissa bits differently.
+      - speaker: co_author
+        text: FP16 keeps ten mantissa bits with only five exponent bits, so values above sixty-five thousand overflow and tiny AI gradients underflow to zero.
+      - speaker: host
+        text: Brain Float sixteen keeps all eight FP32 exponent bits so gradients survive easily, trading fine mantissa width down to seven bits.
+      - speaker: co_author
+        text: On our right log chart, compare rounding error epsilon sub mach against dynamic range across all formats from FP64 down to FP8.
+      - speaker: host
+        text: Stiff physics solvers like finite-element PDEs still need sixty-four-bit precision with sixteen digits, which datacenter GPUs run natively while TPUs focus on sixteen-bit AI.
+      - speaker: co_author
+        text: What if we want sixteen-bit speed while still protecting delicate sums and stiff equations from rounding loss? Mixed precision solves that exact trade.
+
+  - id: s10_mixed_precision_refinement
+    kind: manim_2d
+    title: Mixed-precision accumulation and iterative refinement
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Fast low-bit multiplies pair with accurate high-bit sums
+    equation: 'c_{\mathrm{FP32}} \leftarrow c_{\mathrm{FP32}} + a_{\mathrm{BF16}} b_{\mathrm{BF16}}, \quad r_k = b - A x_k'
+    manim_scene: scenes/hw_part2_memory_precision.py:MixedPrecisionRefinementScene
+    beats:
+      - speaker: host
+        text: Suppose you add hundreds of small numbers onto one inside a pure BF16 running sum during a long neural-network dot product.
+      - speaker: co_author
+        text: Because BF16 has only seven mantissa bits, each small update falls below half a rounding step and gets silently swallowed to zero.
+      - speaker: host
+        text: Look at our real summation error curve on the left, where pure BF16 error shoots upward rapidly as term count K grows.
+      - speaker: host
+        text: Hardware Tensor Cores and TPU arrays fix this by multiplying fast BF16 inputs a and b while adding products into a thirty-two-bit accumulator c.
+      - speaker: co_author
+        text: That thirty-two-bit running sum c sub FP32 keeps twenty-three mantissa bits, letting small dot-product contributions add up accurately across thousands of steps.
+      - speaker: host
+        text: For even tighter scientific sums in thirty-two bits, Kahan compensated summation carries one extra running error term to recover lost low-order digits.
+      - speaker: co_author
+        text: Can we bring the exact same mixed-precision idea to stiff scientific linear systems A x equals b that normally need sixty-four-bit solves?
+      - speaker: host
+        text: Yes, through mixed-precision iterative refinement, where we run the expensive cubic matrix factorization once in fast lower precision like FP32 or FP16.
+      - speaker: co_author
+        text: We find FP64 residual r k as b minus A x k, solve A low for correction step d k, and update x.
+      - speaker: host
+        text: Watch the right chart drop residual r k from sixteen-bit starting error past the single-precision line down to sixty-four-bit machine precision.
+      - speaker: co_author
+        text: Once a single chip reaches top speed with tiling and mixed precision, giant frontier models outgrow one die and spread across multi-chip clusters.
+
+  - id: s11_interconnects_allreduce_zero
+    kind: manim_2d
+    title: Multi-chip interconnects, Ring vs. Tree AllReduce, and ZeRO
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Fast links and sharding unite chips into one
+    equation: 'T_{\mathrm{ring}} = 2(P - 1)\alpha + 2\frac{P - 1}{P}\frac{M}{B}, \quad M_{\mathrm{chip}} \approx \frac{16\Psi}{N_d}'
+    manim_scene: scenes/hw_part3_scale_quantum.py:InterconnectsAllReduceZeroScene
+    beats:
+      - speaker: host
+        text: When a neural model or 3D simulation no longer fits inside one eighty-gigabyte chip, wire topology between chips becomes the new speed limit.
+      - speaker: co_author
+        text: GPU clusters link nodes through central NVSwitch hubs for uniform hops, while TPU pods wire chips straight to neighbors in a 3D torus mesh.
+      - speaker: host
+        text: Across P chips on a cubic 3D torus, worst-case hop distance grows gently like P to the one third with zero central switch cost.
+      - speaker: co_author
+        text: During data-parallel training, every chip holds a different batch slice and must sum gradients globally using a group collective called AllReduce.
+      - speaker: host
+        text: Ring AllReduce passes slices around a loop of P chips in time T sub ring combining startup delay alpha and wire bandwidth B.
+      - speaker: host
+        text: Startup takes two times P minus one alpha hops, while bandwidth scales by two times P minus one over P times M over B.
+      - speaker: co_author
+        text: Binary trees shrink startup hops down to two log base two of P, winning on small messages before link bandwidth becomes the bottleneck.
+      - speaker: host
+        text: Look at our left log-log chart showing Tree winning on tiny payloads and Ring pulling ahead past the exact crossover size on large gradients.
+      - speaker: co_author
+        text: Wait, standard data parallelism copies every weight and optimizer state onto every chip, eating sixteen bytes per parameter Psi on each die.
+      - speaker: co_author
+        text: For a seventy-billion-parameter model, sixteen times Psi needs over one thousand gigabytes, blowing straight past eighty-gigabyte HBM before step one starts.
+      - speaker: host
+        text: ZeRO shards optimizer states, gradients, and weights across N d chips, shrinking per-chip memory M chip to sixteen Psi over N d.
+      - speaker: co_author
+        text: Even after sharding memory across data-parallel chips, very deep and very wide layers also need pipeline stages, layer splits, and kernel fusion next.
+
+  - id: s12_pipeline_1f1b_tp_fusion
+    kind: manim_2d
+    title: Pipeline 1F1B bubbles, tensor parallelism, and kernel fusion
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Schedules, layer splits, and fusion hide cluster overhead
+    equation: 'f_{\mathrm{bubble}} = \frac{p - 1}{m + p - 1}, \quad \mathrm{HBM}_{\mathrm{fused}} = \frac{1}{L}\,\mathrm{HBM}_{\mathrm{eager}}'
+    manim_scene: scenes/hw_part3_scale_quantum.py:PipelineTpFusionScene
+    beats:
+      - speaker: host
+        text: Pipeline parallelism slices a deep model into p sequential layer stages across chips and feeds m small microbatches through like an assembly line.
+      - speaker: co_author
+        text: During startup and cooldown, chips wait for idle bubble share f bubble equal to p minus one over m plus p minus one.
+      - speaker: host
+        text: Look at our top-left 1F1B schedule alternating one forward and one backward pass so in-flight activation memory stays bounded by stage count p.
+      - speaker: co_author
+        text: Pushing microbatch count m well above stage count p shrinks that idle bubble fraction steadily toward zero on the lower curve.
+      - speaker: co_author
+        text: When a single weight matrix is still too wide for one chip, tensor parallelism splits each layer across d sub tp local chips.
+      - speaker: host
+        text: Each split layer syncs, so communication time T comm over compute time T comp scales as split width d tp over bandwidth B link.
+      - speaker: co_author
+        text: That keeps tensor parallelism strictly inside ultra-fast local NVLink or TPU interconnect domains while pipeline and data parallelism cross slower network links.
+      - speaker: host
+        text: Finally, modern compilers like XLA and Triton lower Python math graphs into chip machine code and apply a crucial speedup called kernel fusion.
+      - speaker: co_author
+        text: Running L simple elementwise operations separately writes and reloads main HBM memory L full times, wasting bandwidth and paying L kernel launches.
+      - speaker: host
+        text: Merging L chained steps into one fused kernel keeps values in registers, cutting HBM traffic down to one over L of eager traffic.
+      - speaker: co_author
+        text: Classical clusters scale linear algebra across thousands of chips, but hard quantum physics problems grow exponentially and call for a new chip.
+
+  - id: s13_quantum_bloch_sphere_3d
+    kind: manim_3d
+    title: Quantum computing, 3D Bloch sphere qubits, and superposition
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Qubits hold complex amplitudes on a 3D sphere
+    equation: '|\psi\rangle = \alpha|0\rangle + \beta|1\rangle, \quad |\alpha|^2 + |\beta|^2 = 1'
+    manim_scene: scenes/hw_part3_scale_quantum.py:QuantumBlochSphere3DScene
+    beats:
+      - speaker: host
+        text: Even a massive classical cluster hits an exponential wall when simulating correlated electrons in molecules, where quantum states double with every added orbital.
+      - speaker: co_author
+        text: Storing just fifty entangled electron orbitals takes sixteen petabytes of classical RAM, motivating quantum processors built from quantum bits called qubits.
+      - speaker: host
+        text: A classical bit holds zero or one, while qubit state psi blends ket zero and ket one with weights alpha and beta.
+      - speaker: co_author
+        text: Complex numbers alpha and beta carry size and phase, so squared absolute value of alpha plus squared absolute value of beta equals one.
+      - speaker: host
+        text: Inside our 3D box, the Bloch sphere maps every qubit state to one unit arrow using polar tilt theta and azimuthal wave phase phi.
+      - speaker: host
+        text: The north pole marks pure state ket zero, the south pole marks pure state ket one, and the equator holds balanced fifty-fifty superpositions.
+      - speaker: co_author
+        text: Measuring the qubit collapses that arrow to zero with probability squared absolute value of alpha, or one with squared absolute value of beta.
+      - speaker: host
+        text: Apply Hadamard gate H to ket zero, sweeping the gold arrow to ket plus, an even sum of zero and one over root two.
+      - speaker: co_author
+        text: Next apply a Z phase rotation around the vertical axis, twisting relative wave phase phi by one hundred eighty degrees without changing measurement odds.
+      - speaker: co_author
+        text: Rotate our 3D Bloch sphere and notice how phase sits hidden from one direct readout while controlling everything when quantum waves recombine later.
+      - speaker: host
+        text: Linking n qubits through entanglement spans two to the n shared wave amplitudes, letting quantum circuits work in exponential spaces natively.
+      - speaker: co_author
+        text: How do quantum circuits turn hidden wave phase into the right answer, and why does hardware noise challenge them? Let's see next.
+
+  - id: s14_quantum_gates_noise_qec
+    kind: manim_2d
+    title: Quantum gates, interference, decoherence noise, and error codes
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Interference boosts answers while noise needs error correction
+    equation: 'H|0\rangle = \frac{|0\rangle + |1\rangle}{\sqrt{2}}, \quad F \approx e^{-t / T_2}(1 - \epsilon_g)^D'
+    manim_scene: scenes/hw_part3_scale_quantum.py:QuantumGatesNoiseQecScene
+    beats:
+      - speaker: host
+        text: Reversible quantum gates rotate amplitudes, starting with Hadamard gate H mapping ket zero to ket zero plus ket one over root two.
+      - speaker: co_author
+        text: Because wave amplitudes can carry positive or negative signs, applying a second Hadamard makes matching signs reinforce while opposite signs cancel to zero.
+      - speaker: host
+        text: Watch H, Z, H turn the bars as Z flips the sign of ket one so the second H reaches one hundred percent one.
+      - speaker: co_author
+        text: Grover search scales this interference to N unsorted items, flipping target phase and reflecting around the mean in root N steps.
+      - speaker: host
+        text: Look at our exact six-qubit Grover simulation climbing from under two percent up past ninety-nine percent probability in only six iterations.
+      - speaker: host
+        text: Energy relaxation T one decays ket one to ket zero, while phase coherence T two tracks phase loss, always capped at two T one.
+      - speaker: co_author
+        text: Fidelity F falls as e to minus time t over lifetime T two times one minus gate error epsilon g to depth D.
+      - speaker: host
+        text: On our right fidelity chart, every extra gate layer D multiplies error epsilon sub g until noisy circuits turn into random noise.
+      - speaker: co_author
+        text: Below a physical error threshold near one percent, quantum error correction bundles many physical qubits into one protected logical qubit using surface codes.
+      - speaker: co_author
+        text: Notice how increasing code distance d cuts logical error sharply below threshold, while pushing above threshold makes larger codes actually fail faster.
+      - speaker: host
+        text: That explains why today's noisy intermediate-scale quantum machines remain specialized co-processors while classical GPUs and TPUs continue leading dense AI math.
+      - speaker: co_author
+        text: Let's now pull all six bottlenecks together into a simple performance playbook and clear guide for choosing the right chip.
+
+  - id: s15_playbook_chip_advisor
+    kind: manim_2d
+    title: Six-step performance playbook and choosing the right chip
+    duration_s: 74.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Check rooflines, fix memory, then match the chip
+    equation: ""
+    manim_scene: scenes/hw_part3_scale_quantum.py:PlaybookChipAdvisorScene
+    beats:
+      - speaker: host
+        text: Whenever slow scientific or AI code lands on your desk, follow six clear hardware steps before guessing at random tuning tricks.
+      - speaker: co_author
+        text: First, check your Roofline ratio I against hardware balance I star so you immediately know whether memory bandwidth or math speed limits you.
+      - speaker: host
+        text: Second, choose the right precision, keeping native sixty-four-bit math for stiff physics and pairing sixteen-bit multiplies with thirty-two-bit sums for AI.
+      - speaker: co_author
+        text: Third, lay out arrays for clean coalesced HBM loads and pad shared memory rows to wipe out thirty-two-way bank traffic jams.
+      - speaker: host
+        text: Fourth, tile active working sets inside fast on-chip SRAM and fuse chained operations so intermediate tensors avoid unnecessary trips back to HBM.
+      - speaker: co_author
+        text: Fifth, when scaling past one chip, overlap network collectives with math using ZeRO sharding, balanced 1F1B pipelines, and local tensor splits.
+      - speaker: co_author
+        text: Sixth, match your problem directly to the right chip architecture from the start using our four-way hardware comparison chart below.
+      - speaker: host
+        text: CPUs lead branch-heavy logic, GPUs lead sparse sixty-four-bit physics and flexible AI, TPUs lead regular dense AI pods, and quantum targets molecular physics.
+      - speaker: co_author
+        text: All forty-three hands-on hardware and quantum labs across the forty-six-slide studio and the open-source code are linked right in the description below.
+      - speaker: host
+        text: Thanks for exploring computing hardware from heat walls to quantum spheres with us, and we will see you in the next guide.

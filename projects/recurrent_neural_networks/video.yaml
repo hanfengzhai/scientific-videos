@@ -1,0 +1,523 @@
+slug: recurrent_neural_networks
+title: How Recurrent Neural Networks Work
+youtube_title: How Recurrent Neural Networks Work (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to recurrent neural networks, from sequence memory and Elman loops to BPTT spectral limits, gradient clipping, LSTM gates, GRU cells, bidirectional deep layers, Seq2Seq attention, 3D ConvLSTM space-time fields, ConvGRU and PredRNN zigzag memory, echo state reservoirs, and selective Mamba state space models.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/recurrent-neural-networks/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_sequence_hidden_state_3d
+    kind: manim_3d
+    title: Learning from sequences in three dimensions
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Hidden memory turns order into clear predictions
+    equation: '\hat{y}_t = f_{\theta}(x_t, h_t), \quad h_t = g_{\theta}(x_t, h_{t-1})'
+    manim_scene: scenes/rnn_part1_core_bptt.py:SequenceHiddenState3DScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring recurrent neural networks, starting with why order and memory matter for every time sequence.
+      - speaker: co_author
+        text: Imagine watching a smooth wave move up and down while trying to guess its very next value y hat sub t.
+      - speaker: host
+        text: At two different steps, the single input x sub t sits at the exact same height, once rising and once falling.
+      - speaker: co_author
+        text: A plain memoryless network only sees x sub t alone, so it guesses the middle point and misses both branches badly.
+      - speaker: host
+        text: To break that tie, we pass a hidden state vector h sub t minus one forward from the step right before.
+      - speaker: host
+        text: Here update rule g sub theta mixes input x sub t with prior state h sub t minus one to build h sub t.
+      - speaker: co_author
+        text: Then readout rule f sub theta maps x sub t and that updated memory into next prediction y hat sub t using weights theta.
+      - speaker: host
+        text: Look inside our three-dimensional cube where three hidden units trace a smooth glowing loop through state space over time.
+      - speaker: co_author
+        text: Notice how those two matching input heights now sit far apart on opposite sides of the three-dimensional hidden loop.
+      - speaker: co_author
+        text: Because the rising and falling moments sit in separate corners of state space, one simple linear readout predicts the whole wave accurately.
+      - speaker: host
+        text: Compressing past history into one fixed hidden vector keeps each step fast, with constant work no matter how long the stream runs.
+      - speaker: co_author
+        text: Next, let us open up update map g sub theta and build the classic Elman vanilla recurrent cell piece by piece.
+
+  - id: s02_vanilla_rnn_recurrence
+    kind: manim_2d
+    title: Vanilla RNN recurrence and shared weights
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: One self-loop blends past state with new input
+    equation: 'h_t = \tanh(W_h h_{t-1} + W_x x_t + b), \quad \hat{y}_t = W_y h_t + b_y'
+    manim_scene: scenes/rnn_part1_core_bptt.py:VanillaRnnRecurrenceScene
+    beats:
+      - speaker: host
+        text: In nineteen ninety, Jeffrey Elman wrote down the simplest recurrent rule, turning abstract map g sub theta into one neat matrix update.
+      - speaker: co_author
+        text: Matrix W sub h scales prior state h sub t minus one, while matrix W sub x maps incoming input x sub t.
+      - speaker: host
+        text: Adding bias vector b and applying hyperbolic tangent tanh keeps every hidden unit bounded smoothly inside the range minus one to one.
+      - speaker: host
+        text: From new state h sub t, readout matrix W sub y and bias b sub y give prediction y hat sub t.
+      - speaker: co_author
+        text: Watch our single Elman cell diagram on the left, where red loop W sub h carries memory right back into the same hidden node.
+      - speaker: host
+        text: Now feed a positive and later negative pulse through input x sub t, shown as the dashed blue line on the right.
+      - speaker: co_author
+        text: When recurrent weight W sub h sits near zero point eight five, hidden state h sub t echoes each pulse and fades slowly.
+      - speaker: co_author
+        text: Flipping W sub h negative makes the hidden state bounce back and forth across zero with alternating signs at every single step.
+      - speaker: host
+        text: Pushing W sub h above one drives h sub t straight into the flat ceiling of tanh, latching near plus or minus one.
+      - speaker: co_author
+        text: That single weight matrix W sub h controls fading memory, sign flips, and latching across the whole time span of the sequence.
+      - speaker: host
+        text: To train those shared matrices with gradient descent, our next step is to unfold this feedback loop across all T steps.
+
+  - id: s03_unrolling_through_time
+    kind: manim_2d
+    title: Unrolling through time and memory horizon
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Unfolding ties the exact same weights across steps
+    equation: '\mathcal{L} = \sum_{t=1}^{T} \ell(\hat{y}_t, y_t), \quad \frac{\partial \mathcal{L}}{\partial W_h} = \sum_{t=1}^{T} \frac{\partial \mathcal{L}}{\partial W_h^{(t)}}'
+    manim_scene: scenes/rnn_part1_core_bptt.py:UnrollingThroughTimeScene
+    beats:
+      - speaker: co_author
+        text: Look left at the folded Elman cell, where a single feedback arrow hides every step inside one tight loop.
+      - speaker: host
+        text: Unrolling that loop across horizon T turns time into depth, laying out hidden states h one through h sub T side by side.
+      - speaker: co_author
+        text: Notice that every single arrow between neighboring boxes uses the exact same matrices W sub h, W sub x, and W sub y.
+      - speaker: host
+        text: Because those weights stay tied across time, the total weight count depends only on the input, hidden, and output sizes.
+      - speaker: host
+        text: Growing the sequence length from ten steps to a thousand steps adds zero extra weights to store in memory during training.
+      - speaker: co_author
+        text: At each step t, loss term ell compares prediction y hat sub t against target y sub t, summing into total loss script L.
+      - speaker: host
+        text: To update shared matrix W sub h, backpropagation through time walks backward from step T and sums the gradient from every step copy.
+      - speaker: co_author
+        text: Look at the bar chart below showing how strongly step one still shapes the hidden state as horizon T grows longer.
+      - speaker: host
+        text: With typical recurrent weights, the memory of an early cue fades exponentially, leaving a short practical memory horizon of around ten steps.
+      - speaker: co_author
+        text: Why does gradient learning struggle so badly once an important cue sits thirty or forty steps in the past?
+      - speaker: host
+        text: Writing out the exact chain rule across all T steps exposes the spectral radius trap behind vanishing and runaway gradients next.
+
+  - id: s04_bptt_vanishing_exploding
+    kind: manim_2d
+    title: Backpropagation through time and spectral radius
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Repeated matrix products shrink or blow up gradients
+    equation: '\frac{\partial h_T}{\partial h_k} = \prod_{j=k+1}^{T} \operatorname{diag}(1 - h_j^2)\, W_h'
+    manim_scene: scenes/rnn_part1_core_bptt.py:BpttVanishingExplodingScene
+    beats:
+      - speaker: co_author
+        text: To see why long-range training breaks, ask how sensitive final state h sub T is to an earlier hidden state h sub k.
+      - speaker: host
+        text: Applying the chain rule across every intermediate step j from k plus one to T multiplies T minus k step Jacobians together.
+      - speaker: co_author
+        text: Each single step Jacobian multiplies recurrent matrix W sub h by diagonal tanh slope matrix one minus h sub j squared.
+      - speaker: co_author
+        text: Look left at that tanh derivative curve, which hits its peak value of one at zero and drops toward zero near saturation.
+      - speaker: host
+        text: Calling gamma the peak tanh slope, that product norm stays below gamma times W sub h norm to power T minus k.
+      - speaker: co_author
+        text: The key driver here is spectral radius rho of W sub h, meaning the largest eigenvalue size of the recurrent matrix.
+      - speaker: host
+        text: Now watch our real four-unit backpropagation test on the right log plot across forty steps of backward lag T minus k.
+      - speaker: host
+        text: When spectral radius rho sits at zero point seven two, the coral gradient norm plunges past ten to the minus six within forty steps.
+      - speaker: co_author
+        text: Once that backward signal shrinks near zero, early weights get almost no teaching signal and the network cannot connect distant cues.
+      - speaker: host
+        text: Even when rho equals one point zero, saturated states keep the tanh slopes below one so the blue curve still decays steadily downward.
+      - speaker: co_author
+        text: Raise rho to one point two four without saturation, and the yellow curve shoots past ten to the third, causing updates to blow up.
+      - speaker: host
+        text: Before we redesign the cell for vanishing memory, let us see how one simple rule stops runaway updates on steep loss cliffs.
+
+  - id: s05_gradient_norm_clipping
+    kind: manim_2d
+    title: Gradient norm clipping and stable training
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Norm clipping tames steep walls without turning direction
+    equation: '\hat{\mathbf{g}}_n = \min\!\left(1, \frac{\tau}{\|\mathbf{g}_n\|_2}\right)\mathbf{g}_n, \quad \theta_{n+1} = \theta_n - \eta \hat{\mathbf{g}}_n'
+    manim_scene: scenes/rnn_part1_core_bptt.py:GradientNormClippingScene
+    beats:
+      - speaker: co_author
+        text: Repeated powers of recurrent matrix W sub h carve sudden steep cliffs right beside gentle valleys on the recurrent loss surface.
+      - speaker: host
+        text: Look left at this real two-weight loss map over weights w one and w two, with a bright exponential wall on the right.
+      - speaker: co_author
+        text: Starting near the cliff wall, watch what happens when plain unclipped gradient descent takes one normal step with learning rate eta.
+      - speaker: host
+        text: The dashed coral path hits the huge cliff slope, flings the weights far past the valley, and ruins twenty iterations of progress.
+      - speaker: co_author
+        text: Gradient norm clipping cures that sudden jump by checking the full Euclidean length norm of parameter gradient vector g at step n.
+      - speaker: co_author
+        text: Whenever norm g stays below threshold tau, we keep g untouched and march normally down the gentle floor of the valley.
+      - speaker: host
+        text: When norm g sub n crosses threshold tau, scaling by tau over norm g sub n gives clipped gradient g hat sub n.
+      - speaker: co_author
+        text: That key scaling moves weights theta sub n to theta sub n plus one along the exact downhill direction with capped step length.
+      - speaker: host
+        text: Watch the green clipped path glide smoothly down off the steep wall and settle straight into the valley minimum without overshooting.
+      - speaker: host
+        text: On the right log chart, clipped descent cuts loss steadily to the floor while the unclipped loss stalls high on a flat plateau.
+      - speaker: co_author
+        text: Norm clipping reliably fixes runaway spikes, so Part Two now builds an additive memory highway to defeat vanishing gradients for good.
+
+  - id: s06_lstm_cell_forget_gate
+    kind: manim_2d
+    title: LSTM cell highway and forget gate
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: An additive cell highway carries gradients across time
+    equation: 'c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t, \quad f_t = \sigma(W_f [h_{t-1}, x_t] + b_f)'
+    manim_scene: scenes/rnn_part2_gates_seq2seq.py:LstmCellForgetGateScene
+    beats:
+      - speaker: host
+        text: In nineteen ninety-seven, Hochreiter and Schmidhuber solved vanishing memory with the Long Short-Term Memory cell, known everywhere as LSTM.
+      - speaker: co_author
+        text: Their big idea adds a dedicated internal memory lane called cell state c sub t running straight across the top of the cell.
+      - speaker: host
+        text: Look at the update equation below, where cell state c sub t updates by addition using the elementwise Hadamard product, written as circle-dot.
+      - speaker: host
+        text: Forget gate f sub t scales prior cell c sub t minus one, while gate i sub t adds candidate c tilde.
+      - speaker: co_author
+        text: Forget gate f sub t maps prior state and input through weights W sub f, bias b sub f, and sigmoid sigma.
+      - speaker: host
+        text: Because sigmoid outputs numbers between zero and one, forget gate f sub t acts like a smooth dimmer switch on old memory.
+      - speaker: co_author
+        text: Setting f sub t near zero wipes the lane clean for a new topic, while keeping f sub t near one carries memory intact.
+      - speaker: co_author
+        text: Even better, the backward cell derivative from step T to k simplifies to a product of diagonal forget gates f sub j.
+      - speaker: host
+        text: No recurrent matrix W sub h and no squashing tanh derivative stand directly on that main highway, so gradients stop collapsing automatically.
+      - speaker: co_author
+        text: Watch our real forty-five step comparison below, where an initial cue pulse enters at step two followed by distracting waves.
+      - speaker: host
+        text: The dashed vanilla curve dies out within fifteen steps, while green LSTM with f at zero point nine seven holds past step forty.
+      - speaker: co_author
+        text: Initializing forget bias b sub f positive keeps that highway open on day one, and next we wire up the input and output gates.
+
+  - id: s07_lstm_input_output_gates
+    kind: manim_2d
+    title: LSTM input and output gates in action
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Write and read valves guard stored cell memory
+    equation: 'i_t = \sigma(W_i[h_{t-1},x_t] + b_i), \quad o_t = \sigma(W_o[h_{t-1},x_t] + b_o), \quad h_t = o_t \odot \tanh(c_t)'
+    manim_scene: scenes/rnn_part2_gates_seq2seq.py:LstmInputOutputGatesScene
+    beats:
+      - speaker: host
+        text: Keeping the cell highway open solves holding memory, so the cell also needs safe doors to decide when to write and read.
+      - speaker: co_author
+        text: Look left inside our full LSTM diagram, where incoming vectors h sub t minus one and x sub t feed four parallel gate blocks.
+      - speaker: host
+        text: First, weights W sub i and bias b sub i pass through sigmoid sigma to form input gate i sub t.
+      - speaker: co_author
+        text: Beside it, weights W sub c and bias b sub c pass through tanh to propose new candidate c tilde sub t.
+      - speaker: host
+        text: Multiplying i sub t by c tilde sub t writes onto the highway only when a real signal arrives, shutting out noisy gaps.
+      - speaker: host
+        text: Next, weights W sub o and bias b sub o drive output gate o sub t, filtering c sub t into h sub t.
+      - speaker: co_author
+        text: Watch our real multi-step simulation on the right as a strong cue arrives early, followed by random noise and a late query pulse.
+      - speaker: host
+        text: When the early cue hits, input gate i sub t spikes open and writes the value straight onto green cell lane c sub t.
+      - speaker: co_author
+        text: Across the noisy middle stretch, gate i sub t stays shut and gate o sub t shields hidden state h sub t near zero.
+      - speaker: host
+        text: When the late query arrives, output gate o sub t opens wide and reads the saved cue from cell state c sub t.
+      - speaker: co_author
+        text: Four full gate blocks give LSTM four times the parameters of a vanilla cell, which brings us to a leaner two-gate design next.
+
+  - id: s08_gru_two_gate_memory
+    kind: manim_2d
+    title: GRU simplified two-gate memory
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Coupled update and reset gates trim cell size
+    equation: 'h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t, \quad \tilde{h}_t = \tanh(W_h(r_t \odot h_{t-1}) + W_x x_t + b)'
+    manim_scene: scenes/rnn_part2_gates_seq2seq.py:GruTwoGateMemoryScene
+    beats:
+      - speaker: host
+        text: In two thousand fourteen, Kyunghyun Cho and colleagues asked whether we truly need both a separate cell lane and three independent gates.
+      - speaker: co_author
+        text: Their Gated Recurrent Unit, or GRU, merges cell c sub t and hidden state into one single memory vector h sub t.
+      - speaker: co_author
+        text: One sigmoid update gate z sub t couples keeping old memory one minus z sub t directly with writing fraction z sub t.
+      - speaker: host
+        text: When update gate z sub t sits near zero, the GRU copies prior state h sub t minus one straight ahead unchanged.
+      - speaker: co_author
+        text: When z sub t moves toward one, it blends in fresh candidate h tilde sub t built from input x sub t.
+      - speaker: host
+        text: Reset gate r sub t scales prior state inside tanh before recurrent weights W sub h, input weights W sub x, and bias b.
+      - speaker: host
+        text: Setting reset gate r sub t near zero lets candidate h tilde sub t ignore old history and start a fresh phrase.
+      - speaker: co_author
+        text: Compare our real pulse response on the left, where the green GRU curve tracks the dashed blue LSTM curve closely across both pulses.
+      - speaker: host
+        text: On the right chart, dropping the fourth gate block trims cell weights P sub GRU down to three quarters of P sub LSTM.
+      - speaker: co_author
+        text: That twenty-five percent saving often speeds up training and lowers overfitting on smaller datasets with almost no accuracy drop.
+      - speaker: host
+        text: Even with strong gates, a forward cell only sees the past, so next we unlock future context and multi-layer depth.
+
+  - id: s09_bidirectional_deep_rnns
+    kind: manim_2d
+    title: Bidirectional and deep multi-layer RNNs
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Forward and backward sweeps fuse full context
+    equation: 'h_t^{(\ell)} = [\overrightarrow{h}_t^{(\ell)} \;\|\; \overleftarrow{h}_t^{(\ell)}], \quad \ell = 1, \dots, L'
+    manim_scene: scenes/rnn_part2_gates_seq2seq.py:BidirectionalDeepRnnsScene
+    beats:
+      - speaker: co_author
+        text: Read the opening words, The bank, and pause right there. Does bank mean a money vault or muddy river land?
+      - speaker: host
+        text: A plain forward cell moving left to right cannot know at step two, because the telling clue river only appears at step five.
+      - speaker: co_author
+        text: When the whole input sequence is ready upfront, a bidirectional RNN runs two independent sweeps across every single time step.
+      - speaker: co_author
+        text: Forward state h right-arrow runs from step one to T, while backward state h left-arrow runs from step T back to one.
+      - speaker: host
+        text: At layer ell, joining both directional states side by side builds one combined state h sub t superscript ell.
+      - speaker: co_author
+        text: Look at our seven-word sentence diagram below, where green arrows flow right and blue arrows carry the clue river straight back to bank.
+      - speaker: host
+        text: Checking our real two-pass numerical run, the forward-only hidden state at word two has zero sensitivity to the later word river.
+      - speaker: host
+        text: Once the backward pass joins in, the combined state at word two lights up strongly with future context from river and floods.
+      - speaker: co_author
+        text: Repeating this paired sweep across layer index ell from one up to total depth L builds multi-scale features from raw input x sub t.
+      - speaker: host
+        text: Keep one clear trade-off in mind. Bidirectional layers need the entire sequence upfront, so online streaming still relies on forward-only cells.
+      - speaker: co_author
+        text: What happens when input length S and output length T do not even match, as in translation? That leads to encoder-decoder networks next.
+
+  - id: s10_seq2seq_attention
+    kind: manim_2d
+    title: Seq2Seq bottleneck and attention alignment
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Dynamic attention breaks the single-vector bottleneck
+    equation: 'c_t = \sum_{s=1}^{S} \alpha_{t,s}\, h_s^{\mathrm{enc}}, \quad \alpha_{t,s} = \frac{\exp(e_{t,s})}{\sum_{j=1}^{S}\exp(e_{t,j})}'
+    manim_scene: scenes/rnn_part2_gates_seq2seq.py:Seq2SeqAttentionScene
+    beats:
+      - speaker: host
+        text: In translation or multi-step forecasting, a source stream of length S often maps to a target stream of a different length T.
+      - speaker: co_author
+        text: An encoder reads all S source tokens and hands its final hidden state h sub S enc to the decoder as context c.
+      - speaker: host
+        text: Decoder cell Dec then updates state s sub t at each step from its prior state, last token, and fixed vector c.
+      - speaker: co_author
+        text: Look left at the coral recall curve as source length S grows past twenty tokens while vector width d stays fixed at thirty-two.
+      - speaker: host
+        text: Squeezing an entire long sentence into one fixed vector c creates a tight information bottleneck, causing recall accuracy to drop steeply.
+      - speaker: host
+        text: In two thousand fifteen, Bahdanau, Cho, and Bengio broke that bottleneck by letting the decoder inspect every encoder state h sub s enc.
+      - speaker: co_author
+        text: At each decoder step t, a learned scorer rates match score e sub t comma s between the decoder state and source position s.
+      - speaker: host
+        text: Applying softmax over source index j turns those raw scores into positive attention weights alpha sub t comma s that sum to one.
+      - speaker: co_author
+        text: Summing encoder states h sub s enc weighted by alpha sub t comma s builds a fresh context c sub t.
+      - speaker: co_author
+        text: Look right at our six-by-six English-to-French weight matrix, where French words onde and bleue flip focus directly onto English words wave and blue.
+      - speaker: host
+        text: Those weights also open single-hop gradient paths straight to any source token, keeping the dashed green recall curve high on long streams.
+      - speaker: co_author
+        text: Now that we have mastered one-dimensional sequences, Part Three brings recurrent memory onto two-dimensional grids and modern linear state spaces.
+
+  - id: s11_convlstm_spacetime_3d
+    kind: manim_3d
+    title: ConvLSTM three-dimensional space-time fields
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Spatial convolutions keep grid geometry intact across time
+    equation: 'I_t = \sigma(W_{xi} * X_t + W_{hi} * H_{t-1} + b_i), \quad C_t = F_t \odot C_{t-1} + I_t \odot \tilde{C}_t'
+    manim_scene: scenes/rnn_part3_spatial_ssm.py:ConvLstmSpacetime3DScene
+    beats:
+      - speaker: host
+        text: Real physical data like radar rain maps, temperature fields, and fluid snapshots arrive as two-dimensional grids changing step by step in time.
+      - speaker: co_author
+        text: Flattening a sixty-four by sixty-four grid into a flat vector destroys neighbor structure and demands millions of dense LSTM weights.
+      - speaker: host
+        text: In two thousand fifteen, Shi and colleagues built ConvLSTM, keeping input X, cell C, and hidden H as two-dimensional grids.
+      - speaker: host
+        text: In the equation below, star means spatial convolution with k by k kernels W sub xi, W sub hi, and bias b sub i.
+      - speaker: co_author
+        text: Matching filters build spatial gates F sub t, I sub t, O sub t, and candidate C tilde on the M by N grid.
+      - speaker: host
+        text: Look inside our three-dimensional space-time cube, where horizontal planes show spatial coordinates x and y rising vertically along time step t.
+      - speaker: co_author
+        text: Watch our real numerical moving storm pulse drift smoothly across five layered slices of the grid inside the cube.
+      - speaker: co_author
+        text: Notice the gold three-by-three stencil cone linking each grid cell at time t straight to its nine neighbors one step earlier.
+      - speaker: host
+        text: Because that local kernel shares the same small set of filter weights everywhere, ConvLSTM tracks moving waves anywhere on the domain.
+      - speaker: co_author
+        text: Check our real simulation comparison on the right, where a one-by-one pointwise cell lags badly behind the drifting wave peak.
+      - speaker: host
+        text: Switching to a three-by-three spatial kernel cuts field error sharply and lifts coefficient of determination R squared close to one.
+      - speaker: co_author
+        text: Four full convolutional gate blocks still carry heavy grid compute, so next we inspect leaner ConvGRU and PredRNN memory pathways.
+
+  - id: s12_convgru_predrnn_memory
+    kind: manim_2d
+    title: ConvGRU and PredRNN space-time memory
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Lean spatial gates and zigzag paths sharpen forecasts
+    equation: 'H_t^{\ell} = (1 - Z_t^{\ell}) \odot H_{t-1}^{\ell} + Z_t^{\ell} \odot \tilde{H}_t^{\ell}, \quad M_t^{\ell} = F_t^{\prime}\odot M_t^{\ell-1} + I_t^{\prime}\odot G_t^{\prime}'
+    manim_scene: scenes/rnn_part3_spatial_ssm.py:ConvGruPredRnnScene
+    beats:
+      - speaker: host
+        text: Just as GRU trimmed one-dimensional LSTM, ConvGRU replaces four convolutional LSTM gate pairs with three lighter spatial gate pairs.
+      - speaker: co_author
+        text: At layer ell, spatial update gate Z sub t blends prior map H sub t minus one with candidate H tilde sub t.
+      - speaker: host
+        text: Dropping the separate cell tensor C sub t cuts both grid parameters and memory footprint by twenty-five percent while keeping sharp motion tracking.
+      - speaker: co_author
+        text: Look left at a three-layer ConvLSTM or ConvGRU grid across four time steps, where horizontal green memory lanes run independently at each depth.
+      - speaker: co_author
+        text: Notice one limit here. Fine texture at bottom layer one never directly shares a memory state with coarse motion at top layer L.
+      - speaker: host
+        text: PredRNN fixes that vertical gap by adding a second space-time memory tensor M sub t superscript ell traveling in a zigzag path.
+      - speaker: co_author
+        text: Primed gates F prime, I prime, and candidate G prime carry M sub t upward from layer one to top layer L.
+      - speaker: host
+        text: Then diagonal gold arrows hand top state M superscript L straight down into bottom state M zero at the next step.
+      - speaker: co_author
+        text: Inside each cell, a one-by-one filter fuses horizontal memory C sub t with zigzag memory M sub t before output gate O sub t.
+      - speaker: host
+        text: On the right chart, ConvGRU cuts parameter cost by twenty-five percent, while PredRNN lowers multi-step frame error even further.
+      - speaker: co_author
+        text: Every recurrent model so far trains through slow backpropagation in time, so next we see a surprising shortcut that skips BPTT completely.
+
+  - id: s13_echo_state_reservoirs
+    kind: manim_2d
+    title: Echo state networks and reservoir computing
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: A frozen reservoir trains in one solve
+    equation: 'h_t = (1-\alpha)h_{t-1} + \alpha\tanh(W_{\mathrm{res}} h_{t-1} + W_{\mathrm{in}} x_t), \quad W_{\mathrm{out}} = YH^{\top}(HH^{\top} + \lambda I)^{-1}'
+    manim_scene: scenes/rnn_part3_spatial_ssm.py:EchoStateReservoirsScene
+    beats:
+      - speaker: host
+        text: Backpropagation through time can be slow and tricky to tune, so in two thousand one Herbert Jaeger proposed a radical shortcut.
+      - speaker: co_author
+        text: In an Echo State Network, we pick sparse random matrices W sub res and W sub in once, and freeze them forever.
+      - speaker: host
+        text: Leaking rate alpha between zero and one blends previous state h sub t minus one with fresh tanh echoes of the driven reservoir.
+      - speaker: host
+        text: As input x sub t enters, that fixed web of neurons acts like ripples on a pond, creating rich nonlinear memory traces automatically.
+      - speaker: co_author
+        text: Look at the top panel showing three untrained neurons inside our real twenty-four-unit reservoir echoing a mixed wave with zero gradient updates.
+      - speaker: host
+        text: After a short washout window, we collect reservoir states in matrix H and target outputs in matrix Y to fit readout W sub out.
+      - speaker: co_author
+        text: Adding ridge penalty lambda times identity matrix I makes W sub out one exact convex linear solve with zero vanishing gradients.
+      - speaker: co_author
+        text: One stability rule controls the whole pond, called the echo state property. Keep spectral radius rho of W sub res just below one.
+      - speaker: host
+        text: Watch the bottom forecast chart at rho equal to zero point nine zero, where the green unseen test curve tracks the target wave tightly.
+      - speaker: co_author
+        text: Push spectral radius rho well past one to two point two, and the coral curve breaks into chaotic drift on unseen steps.
+      - speaker: host
+        text: Frozen reservoirs train in milliseconds on small dynamic series, while modern linear state space models next make every weight learnable in parallel.
+
+  - id: s14_linear_ssm_mamba_3d
+    kind: manim_3d
+    title: Linear state space models and selective Mamba
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Selective step sizes pair fast scans with memory
+    equation: 'h_t = \bar{A}_t h_{t-1} + \bar{B}_t x_t, \quad y_t = C_t h_t, \quad \bar{A}_t = \exp(\Delta_t A)'
+    manim_scene: scenes/rnn_part3_spatial_ssm.py:LinearSsmMamba3DScene
+    beats:
+      - speaker: co_author
+        text: Why did nonlinear RNN, LSTM, and GRU cells force slow step-by-step training across horizon T? The tanh inside the loop blocks parallel merging.
+      - speaker: host
+        text: Dropping that tanh gives a linear State Space Model, where matrix A and step Delta sub t build discrete A bar sub t.
+      - speaker: co_author
+        text: Zero-order hold builds input map B bar from B, while readout C sub t maps state h sub t to output y sub t.
+      - speaker: co_author
+        text: With HiPPO-inspired complex poles inside A, look inside our three-dimensional cube as the hidden state traces a smooth spiral rising across time.
+      - speaker: host
+        text: Because linear matrix products are associative, a parallel prefix scan merges all T steps in logarithmic depth O of log T on GPUs.
+      - speaker: co_author
+        text: When A bar, B bar, and C stay fixed over time, the whole output shrinks to one fast global convolution with kernel K.
+      - speaker: host
+        text: Fixed linear models hit one catch on real streams. They treat every noisy filler token with the exact same decay weight as key facts.
+      - speaker: host
+        text: In two thousand twenty-three, Gu and Dao built Mamba, making Delta sub t, B bar, and C depend on input x sub t.
+      - speaker: co_author
+        text: On noisy filler, input score s sub Delta makes softplus step Delta sub t small, pushing A bar sub t to identity I.
+      - speaker: host
+        text: Holding A bar near identity locks memory across noise, while a strong pulse opens Delta sub t wide to store new facts.
+      - speaker: co_author
+        text: Compare the green selective Mamba curve inside the cube and on the right plot against the dashed blue fixed linear curve fading through noise.
+      - speaker: host
+        text: Selective state spaces combine logarithmic parallel training with constant-cost streaming, so let us pull the entire recurrent family together next.
+
+  - id: s15_model_guide_recap
+    kind: manim_2d
+    title: Choosing the right sequence model and recap
+    duration_s: 74.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Match memory structure and cost to your task
+    equation: '\text{Inference: } \mathcal{O}(1)/\text{step}, \quad \text{Train depth: } \mathcal{O}(T) \text{ vs. } \mathcal{O}(\log T)'
+    manim_scene: scenes/rnn_part3_spatial_ssm.py:ModelGuideRecapScene
+    beats:
+      - speaker: co_author
+        text: Fixed-state cells stream in O of one, while nonlinear training takes depth O of T and linear state spaces need O of log T.
+      - speaker: host
+        text: When picking an architecture for a real sequence problem, match the cell structure directly to your data geometry and horizon length.
+      - speaker: co_author
+        text: For compact one-dimensional control or sensor streams, start with GRU for speed or LSTM when separate read and write control helps.
+      - speaker: host
+        text: For offline tagging where every token is known upfront, use a bidirectional LSTM or GRU so both past and future cues inform each label.
+      - speaker: co_author
+        text: For two-dimensional radar, video, or physical field forecasting, choose ConvGRU for lean speed or PredRNN when fine cross-layer detail matters most.
+      - speaker: co_author
+        text: For fast chaotic series, an Echo State Network fits in one linear solve, while huge streams past ten thousand steps favor Mamba.
+      - speaker: host
+        text: Stepping back across our full roadmap, Part One built hidden state loops, unrolling, BPTT spectral limits, and gradient norm clipping.
+      - speaker: co_author
+        text: Part Two cured vanishing gradients with the LSTM cell highway, compact GRU gates, bidirectional layers, and dynamic attention alignment.
+      - speaker: host
+        text: Part Three scaled memory onto three-dimensional ConvLSTM grids, lean ConvGRU and zigzag PredRNN memory paths, frozen echo reservoirs, and selective Mamba models.
+      - speaker: co_author
+        text: All hands-on recurrent architecture labs across the nineteen-slide studio and the open-source code behind this video are linked right in the description below.
+      - speaker: host
+        text: Thanks for exploring recurrent neural networks with us, and we will see you in the next visual machine learning guide.

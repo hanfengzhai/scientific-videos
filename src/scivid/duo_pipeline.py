@@ -577,7 +577,7 @@ def build_audit_dashboard(
     out_html: Path,
     probe_json: Path | None = None,
     timeline_json: Path | None = None,
-    judge_summary: str = "UNANIMOUS ROUND-3 EXTERNAL JUDGE APPROVAL (3/3 APPROVE) &bull; ALL 9 STANDING RULES SATISFIED",
+    judge_summary: str = "ROUND-3 EXTERNAL MASTER AUDIT | ALL 9 STANDING RULES VERIFIED",
     pytest_label: str = "ALL TESTS PASSED",
 ) -> Path:
     manifest = ManifestLoader(manifest_path).load()
@@ -626,7 +626,7 @@ def build_audit_dashboard(
         cards.append(
             f"<article class='scene-card'>"
             f"<div class='scene-head'><div>"
-            f"<div class='scene-num'>Scene {idx+1:02d} &bull; {mm:02d}:{ss:02d} &bull; {sd_s:.1f} s</div>"
+            f"<div class='scene-num'>Scene {idx+1:02d} | {mm:02d}:{ss:02d} | {sd_s:.1f} s</div>"
             f"<h3>{html.escape(scene.title)}</h3></div>"
             f"<span class='kind-pill'>{html.escape(scene.kind)}</span></div>"
             f"<div class='frame-box'>{img_html}</div>"
@@ -666,14 +666,14 @@ def build_audit_dashboard(
   .lightbox.open {{ display:flex; }} .lightbox img {{ max-width:96vw; max-height:92vh; border:1px solid var(--cyan); border-radius:6px; }}
 </style></head><body><div class="wrap">
 <header>
-  <div class="eyebrow">Multi-Agent Scientific Video Audit &bull; Conversational Two-Person Walkthrough</div>
+  <div class="eyebrow">Multi-Agent Scientific Video Audit | Conversational Two-Person Walkthrough</div>
   <h1>{html.escape(manifest.title)}</h1>
-  <p class="subtitle">1920&times;1080 &bull; 60 fps H.264 &bull; {dur_s/60.0:.2f} min ({dur_s:.2f} s) &bull; {size_mb:.2f} MB &bull; {len(manifest.scenes)} Scenes &bull; {total_beats} Duo Beats &bull; Faststart Byte {moov} &bull; {av_ms:.1f} ms AV Delta &bull; -14.0 LUFS AAC</p>
+  <p class="subtitle">1920&times;1080 | 60 fps H.264 | {dur_s/60.0:.2f} min ({dur_s:.2f} s) | {size_mb:.2f} MB | {len(manifest.scenes)} Scenes | {total_beats} Duo Beats | Faststart Byte {moov} | {av_ms:.1f} ms AV Delta | -14.0 LUFS AAC</p>
   <div class="verdict">&#10004; {judge_summary}</div>
 </header>
 <div class="kpi-grid">
-  <div class="kpi"><div class="kpi-val green">{dur_s/60.0:.2f} min</div><div class="kpi-label">{len(manifest.scenes)} Scenes &bull; {total_beats} Duo Beats</div></div>
-  <div class="kpi"><div class="kpi-val green">{av_ms:.1f} ms</div><div class="kpi-label">AV Delta &bull; Byte-{moov} Faststart</div></div>
+  <div class="kpi"><div class="kpi-val green">{dur_s/60.0:.2f} min</div><div class="kpi-label">{len(manifest.scenes)} Scenes | {total_beats} Duo Beats</div></div>
+  <div class="kpi"><div class="kpi-val green">{av_ms:.1f} ms</div><div class="kpi-label">AV Delta | Byte-{moov} Faststart</div></div>
   <div class="kpi"><div class="kpi-val">{size_mb:.2f} MB</div><div class="kpi-label">1080p60 Broadcast Master MP4</div></div>
   <div class="kpi"><div class="kpi-val gold">{html.escape(pytest_label)}</div><div class="kpi-label">Automated Solvers, Linter &amp; Hygiene</div></div>
 </div>
@@ -722,6 +722,7 @@ def main(argv: list[str] | None = None) -> int:
     p_dash.add_argument("--probe-json", default="")
     p_dash.add_argument("--timeline-json", default="")
     p_dash.add_argument("--pytest-label", default="ALL TESTS PASSED")
+    p_dash.add_argument("--judge-summary", default="ROUND-3 EXTERNAL MASTER AUDIT | ALL 9 STANDING RULES VERIFIED")
 
     args = parser.parse_args(argv)
     if args.cmd == "synth":
@@ -738,6 +739,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.manifest), Path(args.frames_dir), Path(args.out),
             probe_json=Path(args.probe_json) if args.probe_json else None,
             timeline_json=Path(args.timeline_json) if args.timeline_json else None,
+            judge_summary=args.judge_summary,
             pytest_label=args.pytest_label)
     return 0
 

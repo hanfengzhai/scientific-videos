@@ -1,0 +1,521 @@
+slug: neural_operators
+title: How Neural Operators Work
+youtube_title: How Neural Operators Work (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to neural operators, from learning PDE solution families in function space and resolution invariance to kernel integrals, DeepONet, the Chen-Chen theorem, Fourier Neural Operators, spectral truncation, Geo-FNO, Graph Neural Operators, Physics-Informed Neural Operators, wavelets, aliasing, and architecture selection.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/neural-operators/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_pde_families_3d
+    kind: manim_3d
+    title: Learning PDE solution families in function space
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: One learned operator solves whole PDE families
+    equation: '\mathcal{G}^{\dagger} : a(x, y) \longmapsto u(x, y), \quad \mathcal{L}_a(u) = f'
+    manim_scene: scenes/no_part1_foundations.py:PdeFamilies3DScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are exploring neural operators, starting inside a three-dimensional box showing a full partial differential equation solution surface.
+      - speaker: co_author
+        text: Look at the lower teal sheet, which shows input conductivity field a of x and y varying smoothly across our square physical domain.
+      - speaker: host
+        text: Above it rises solution u of x and y, solving Darcy flow where operator L sub a acting on u equals forcing f.
+      - speaker: co_author
+        text: Here L sub a holds the spatial derivatives weighted by field A, while f gives the source term pushing flow through the medium.
+      - speaker: host
+        text: Classical solvers must rebuild matrices and solve L sub a of u equals f from scratch for every new input field a.
+      - speaker: host
+        text: In design sweeps, inverse problems, or uncertainty checks, running M separate solves one after another quickly eats up hours or days of compute.
+      - speaker: co_author
+        text: Neural operators take a fresh view by learning the true solution operator G dagger that maps any input field a straight to u.
+      - speaker: host
+        text: Watch those gold arrows lifting every point on input surface a directly up to output solution surface u inside our rotating box.
+      - speaker: co_author
+        text: Once we train one shared surrogate G sub theta with weights theta, each new query takes less than a millisecond on modern hardware.
+      - speaker: co_author
+        text: Look at the right bar chart across M queries, where one upfront training cost pays off fast once M passes the break-even mark.
+      - speaker: host
+        text: Notice what changed at the core. We stopped approximating one single solution function and started learning a map between entire function spaces.
+      - speaker: co_author
+        text: To see why ordinary neural networks fall short at that job, let us compare finite vector networks against continuous function operators next.
+
+  - id: s02_vectors_vs_functions
+    kind: manim_2d
+    title: Finite vectors versus continuous functions
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Fixed stencils shrink when the mesh refines
+    equation: 'f_\theta : \mathbb{R}^{N} \to \mathbb{R}^{N} \;\; \text{vs.} \;\; \mathcal{G}_\theta : \mathcal{A}(D) \to \mathcal{U}(D)'
+    manim_scene: scenes/no_part1_foundations.py:VectorsVsFunctionsScene
+    beats:
+      - speaker: host
+        text: Standard multilayer perceptrons and convolutional networks learn a finite map f sub theta from R to the N into R to the N.
+      - speaker: co_author
+        text: Here N counts the discrete grid points on one chosen mesh, and weights theta are wired directly to those exact pixel indices.
+      - speaker: host
+        text: A neural operator G sub theta acts differently, mapping input function space A of D into output function space U over physical domain D.
+      - speaker: host
+        text: Watch what happens on the left plot when a fixed five-tap convolution kernel trained on sixteen points moves onto finer and finer meshes.
+      - speaker: co_author
+        text: For k taps on N grid points, physical stencil width L sub CNN equals k minus one divided by N.
+      - speaker: host
+        text: When grid size N grows from sixteen to sixty-four and one hundred twenty-eight, that coral five-pixel window shrinks toward a single needle point.
+      - speaker: co_author
+        text: Because physical reach collapses, the right plot shows the coral fixed network drifting far away from the true dashed smooth solution u of x.
+      - speaker: co_author
+        text: Now look at the teal bell curve on the left, representing a continuous integral kernel kappa of x and y over domain D.
+      - speaker: host
+        text: Weighting continuous kernel kappa by grid step dy equal to one over N keeps the exact same physical width on every fine mesh.
+      - speaker: co_author
+        text: As a result, the green operator prediction tracks the true dashed output curve tightly across all grid sizes without retraining a single weight.
+      - speaker: host
+        text: With continuous function spaces clearly defined, our next step is to see how we gather paired functions and train operator G sub theta.
+
+  - id: s03_operator_learning_setup
+    kind: manim_2d
+    title: Formal operator learning setup and datasets
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Paired functions train one shared operator map
+    equation: '\min_{\theta}\; \frac{1}{M}\sum_{j=1}^{M} \frac{\|\mathcal{G}_\theta(a^{(j)}) - u^{(j)}\|_{L^2(D)}}{\|u^{(j)}\|_{L^2(D)}}'
+    manim_scene: scenes/no_part1_foundations.py:OperatorLearningSetupScene
+    beats:
+      - speaker: co_author
+        text: How do we train one neural operator G sub theta so it works across an entire family of PDE inputs on domain D?
+      - speaker: host
+        text: First, draw M inputs a superscript j from distribution mu and run a classical solver to get each exact solution u superscript j.
+      - speaker: co_author
+        text: Look at the top panels cycling through real one-dimensional Darcy pairs, where each new conductivity curve a gives a different smooth solution u.
+      - speaker: host
+        text: Next, we tune finite network weights theta to minimize the average relative L2 error across all M paired functions in our training dataset.
+      - speaker: host
+        text: In the bottom equation, dividing error norm G sub theta of a minus u by the norm of u keeps every sample balanced fairly.
+      - speaker: co_author
+        text: Without that scaling denominator, large-amplitude fields would drown out quiet solutions during gradient descent and skew accuracy across the family.
+      - speaker: host
+        text: On N grid nodes x sub i with weights w sub i, quadrature sums compute the L2 norm for any field v.
+      - speaker: co_author
+        text: Watch the lower log-error chart as training epochs advance from zero to one hundred for both training pairs and unseen test pairs.
+      - speaker: host
+        text: Notice that smooth low-frequency shapes settle first while sharp bends take longer, bringing the green operator curve right onto the dashed truth.
+      - speaker: co_author
+        text: Because quadrature weights adapt to any mesh step size, the exact same objective makes sense on coarse grids and fine grids alike.
+      - speaker: host
+        text: That brings us to one of the signature superpowers of neural operators, zero-shot resolution invariance across different grid sizes.
+
+  - id: s04_resolution_invariance
+    kind: manim_2d
+    title: Zero-shot resolution invariance across grids
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Train coarse and test fine without retraining
+    equation: '\lim_{N \to \infty} \|\mathcal{G}_\theta^{(N)}(a_N) - \mathcal{G}_\theta(a)\|_{L^2(D)} = 0'
+    manim_scene: scenes/no_part1_foundations.py:ResolutionInvarianceScene
+    beats:
+      - speaker: co_author
+        text: Look at the limit formula at the bottom, which states the exact mathematical test for discretization convergence as grid size N grows large.
+      - speaker: host
+        text: Here a sub N samples input a on N points, and G sub theta superscript N evaluates our discrete operator on that mesh.
+      - speaker: co_author
+        text: A true neural operator converges smoothly toward one underlying continuous map G sub theta of a as N approaches infinity.
+      - speaker: co_author
+        text: That happens because the total parameter count of weights theta stays completely fixed and never depends on the mesh point count N.
+      - speaker: host
+        text: Let us test a screened Poisson PDE, training both a five-tap network and a neural operator on grid size N equal to sixteen.
+      - speaker: co_author
+        text: At the coarse training grid N equal to sixteen, both models match the dashed reference well and sit below two percent relative error.
+      - speaker: host
+        text: Now freeze all weights and evaluate zero-shot on finer grids of thirty-two, sixty-four, and one hundred twenty-eight points with zero retraining.
+      - speaker: host
+        text: Look at the left curves at N equal to one hundred twenty-eight, where the green neural operator hugs the exact dashed wave everywhere.
+      - speaker: co_author
+        text: Meanwhile, the coral fixed-grid network loses smoothing width on the fine grid and overshoots every peak and valley badly.
+      - speaker: host
+        text: On the right log chart, fixed-grid error climbs to sixty percent while neural operator error stays flat at one percent across every resolution.
+      - speaker: co_author
+        text: Which mathematical layer lets a neural operator keep this resolution invariance while coupling distant points across domain D? Integral kernel layers come next.
+
+  - id: s05_kernel_integral_layers
+    kind: manim_2d
+    title: Kernel integral layers and Green's functions
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Integral layers couple every point globally
+    equation: 'v_{\ell+1}(x) = \sigma\!\Bigl(W v_\ell(x) + \int_{D} \kappa_\phi(x, y)\,v_\ell(y)\,dy\Bigr)'
+    manim_scene: scenes/no_part1_foundations.py:KernelIntegralLayersScene
+    beats:
+      - speaker: host
+        text: To build a mesh-free operator layer from scratch, take direct inspiration from how classical linear partial differential equations solve boundary value problems.
+      - speaker: co_author
+        text: For linear Poisson minus u double prime equals f, the exact solution integrates globally using Green's function G of x and y.
+      - speaker: host
+        text: On the unit interval with zero endpoints, Green's function G equals min of x and y times one minus max of x and y.
+      - speaker: co_author
+        text: Look at the left plot, where the coral tent curve shows G of x star and y centered at query coordinate x star.
+      - speaker: host
+        text: Multiplying that tent by source v of y, equal to f, makes the shaded gold area whose integral gives u at x star.
+      - speaker: host
+        text: Notice how even a distant bump across the interval changes the value at x star, proving PDE solutions couple globally at once.
+      - speaker: co_author
+        text: A neural integral layer handles nonlinear PDEs by replacing Green's function G with learned kernel kappa sub phi carrying kernel weights phi.
+      - speaker: host
+        text: At layer index l in the bottom rule, field v sub l enters pointwise map W plus the kappa sub phi integral.
+      - speaker: co_author
+        text: Adding pointwise skip W v sub l to that integral inside activation sigma gives the next hidden field v sub l plus one.
+      - speaker: co_author
+        text: Watch the right panel trace smooth integral curve K v of x as query point x star sweeps across the full domain.
+      - speaker: host
+        text: There is one big practical bottleneck here. Evaluating a dense integral over N source points at N target points costs order N squared work.
+      - speaker: co_author
+        text: Overcoming that N squared barrier led to the two landmark architectures of Part Two, starting with DeepONet's branch and trunk inner product.
+
+  - id: s06_deeponet_branch_trunk
+    kind: manim_2d
+    title: DeepONet branch and trunk inner product
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Branch weights blend continuous trunk basis shapes
+    equation: '\mathcal{G}_\theta(a)(y) = \sum_{k=1}^{p} b_k\bigl(a(x_1),\dots,a(x_m)\bigr)\,t_k(y) + b_0'
+    manim_scene: scenes/no_part2_deeponet_fno.py:DeepONetBranchTrunkScene
+    beats:
+      - speaker: host
+        text: DeepONet, short for Deep Operator Network, avoids dense N-by-N kernel sums by splitting the operator into two coordinated sub-networks.
+      - speaker: co_author
+        text: Look at the top-left panel showing input function A of x sampled at m fixed sensor coordinates x one through x sub m.
+      - speaker: host
+        text: The branch network reads those m sensor readings and compresses them into p scalar weights b one through b sub p.
+      - speaker: host
+        text: Meanwhile, look at the top-right panel where the trunk network takes any continuous output coordinate y inside domain D.
+      - speaker: co_author
+        text: The trunk outputs p smooth basis functions t one through t sub p evaluated right at that chosen query coordinate y.
+      - speaker: host
+        text: DeepONet multiplies each branch weight b sub k by trunk shape t sub k of y, sums to p, and adds bias b zero.
+      - speaker: co_author
+        text: Picture that clean split. The trunk learns a shared spatial basis, while the branch picks mode weights for each input field a.
+      - speaker: co_author
+        text: Watch the bottom panel solve an exact antiderivative operator on real sensor data, where the green inner product matches the dashed truth tightly.
+      - speaker: host
+        text: Look at the vertical coral query line moving to arbitrary coordinate y, letting DeepONet evaluate u of y without needing any uniform grid.
+      - speaker: co_author
+        text: That makes DeepONet great for scattered experimental probes, irregular boundaries, or sparse sensor arrays where grid-based convolutions cannot even run.
+      - speaker: host
+        text: One natural question comes up right away. Can a finite sum of p branch and trunk terms really capture any smooth nonlinear operator?
+      - speaker: co_author
+        text: A famous nineteen ninety-five theorem by Chen and Chen answers yes, and we will test its error decay numerically in the next scene.
+
+  - id: s07_chen_chen_theorem
+    kind: manim_2d
+    title: Chen-Chen universal approximation theorem for operators
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Wider branch and trunk bases shrink worst error
+    equation: '\sup_{a \in K}\sup_{y \in D}\Bigl|\mathcal{G}^{\dagger}(a)(y) - \sum_{k=1}^{p} b_k(a)\,t_k(y)\Bigr| < \varepsilon'
+    manim_scene: scenes/no_part2_deeponet_fno.py:ChenChenTheoremScene
+    beats:
+      - speaker: host
+        text: Look at the Chen and Chen universal approximation theorem at the bottom, which guarantees uniform accuracy across an entire compact input family K.
+      - speaker: co_author
+        text: Here G dagger is any continuous operator, K is a compact family of inputs a, and y ranges across domain D.
+      - speaker: host
+        text: For any small tolerance epsilon, some finite basis width p and sensor count m beat error epsilon uniformly across K and D.
+      - speaker: co_author
+        text: Even single-hidden-layer branch and trunk networks with any non-polynomial activation sigma satisfy this theorem, giving DeepONet a rock-solid theoretical foundation.
+      - speaker: co_author
+        text: Let us watch this theorem in action on a real nonlinear forced pendulum ODE operator solved with fourth-order Runge-Kutta across five input drives.
+      - speaker: host
+        text: On the left plot, start with tiny latent width p equal to two, where two smooth basis modes miss the curve bends completely.
+      - speaker: co_author
+        text: Now widen the latent basis to p equal to six, and watch the gold approximation bend straight onto the dashed nonlinear pendulum response.
+      - speaker: host
+        text: Pushing width p to twelve locks the reconstructed curve almost invisibly on top of the exact ground-truth solution across the whole interval.
+      - speaker: co_author
+        text: On the right log chart, both the worst-case supremum error over K and the mean error drop rapidly below the one percent dashed line.
+      - speaker: host
+        text: Notice the tradeoff though. Smooth PDEs need small p, while steep fronts or dense 3D fields need much larger widths and sensor counts.
+      - speaker: co_author
+        text: When solutions sit on regular grids and we want fast global coupling across every point, Fourier Neural Operators offer a big speedup next.
+
+  - id: s08_fno_fft_layer_3d
+    kind: manim_3d
+    title: Fourier Neural Operator layer via FFT in 3D
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Fast Fourier transforms make global convolutions quick
+    equation: '(\mathcal{K}v)(x) = \mathcal{F}^{-1}\!\Bigl(R_\phi \cdot \mathcal{F}(v)\Bigr)(x)'
+    manim_scene: scenes/no_part2_deeponet_fno.py:FnoFftLayer3DScene
+    beats:
+      - speaker: host
+        text: Step back into three dimensions to see how the Fourier Neural Operator solves the order N squared integral bottleneck using the Fast Fourier Transform.
+      - speaker: co_author
+        text: When kernel kappa depends only on offset x minus y, the convolution theorem turns integration into pointwise multiplication in frequency space.
+      - speaker: host
+        text: Look at the bottom formula for spectral layer K acting on field v via forward transform F and inverse transform F inverse.
+      - speaker: host
+        text: The Fourier Neural Operator skips spatial kernel tables and learns complex spectral weight tensor R sub phi directly in Fourier space.
+      - speaker: co_author
+        text: Inside our rotating box, that glowing surface shows the real 2D Fourier spectrum over wave numbers k sub x and k sub y.
+      - speaker: host
+        text: Notice how almost all energy of a smooth physical field piles up near low spatial frequencies right around the central peak at zero frequency.
+      - speaker: co_author
+        text: Now raise that glowing gold cutoff cylinder of radius k sub max around the center, keeping low-frequency waves inside while zeroing outer high-frequency ripples.
+      - speaker: co_author
+        text: Keeping ninety-eight percent energy E sub kept, complex weights R sub k c j sum over d sub v channels j into channel c.
+      - speaker: host
+        text: After multiplying by R sub phi inside the cylinder, one inverse FFT F inverse transforms the mixed spectrum straight back into physical space.
+      - speaker: co_author
+        text: Look at the speedup on the right, cutting dense order N squared sums straight down to fast order N log N spectral transforms.
+      - speaker: host
+        text: Every output pixel still feels the entire domain in a single layer, with global receptive field and fast speed on modern GPUs.
+      - speaker: co_author
+        text: Wait, how does choosing mode cutoff k sub max affect both parameter count and sharp shock features? Let us test mode truncation directly next.
+
+  - id: s09_spectral_mode_truncation
+    kind: manim_2d
+    title: Spectral mode truncation and smooth filters
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Dropping high modes keeps weights mesh independent
+    equation: 'R_k = 0 \;\; (|k| > k_{\max}), \qquad |\theta_{\mathrm{spec}}| = 2\,k_{\max}\,d_v^2'
+    manim_scene: scenes/no_part2_deeponet_fno.py:SpectralModeTruncationScene
+    beats:
+      - speaker: host
+        text: Why do Fourier Neural Operators zero spectral weights R sub k whenever wave number k passes a fixed cutoff k sub max?
+      - speaker: co_author
+        text: Keeping modes up to k sub max locks the parameter count at two times k sub max times width d sub v squared.
+      - speaker: host
+        text: Because real fields follow conjugate symmetry, each kept mode needs one complex matrix holding real and imaginary weights.
+      - speaker: co_author
+        text: Most important, grid size N never appears in that formula, so the same spectral tensor R sub k evaluates zero-shot on finer meshes.
+      - speaker: host
+        text: Look at the left plot comparing two real PDE fields, a smooth Darcy profile versus a steep one-dimensional viscous Burgers shock wave.
+      - speaker: host
+        text: On the right log spectrum of Fourier coefficients u hat sub k, the dashed gold vertical gate marks mode cutoff k sub max.
+      - speaker: co_author
+        text: At small cutoff k sub max equal to four, smooth elliptic modes fit well, while the Burgers shock rings along the steep jump.
+      - speaker: host
+        text: By Parseval's identity, the dropped tail fraction one minus kept energy E sub kept equals the exact squared relative L2 truncation error.
+      - speaker: co_author
+        text: Slide k sub max up to sixteen, and watch the Burgers curve snap onto the shock as kept energy tops ninety-nine percent.
+      - speaker: host
+        text: Still, a pure truncated FFT acts as a periodic smooth filter, so sharp non-periodic boundaries need one extra pointwise path beside the spectral branch.
+      - speaker: co_author
+        text: Let us assemble that pointwise skip alongside lifting, multiple Fourier blocks, and output projection into the complete FNO architecture next.
+
+  - id: s10_fno_architecture_pipeline
+    kind: manim_2d
+    title: Full FNO lifting, Fourier blocks, and projection
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Lifting, Fourier blocks, skips, and projection connect
+    equation: 'u = Q \circ \mathcal{L}_L \circ \cdots \circ \mathcal{L}_1 \circ P(a, x), \quad \mathcal{L}_\ell(v) = \sigma(W_\ell v + \mathcal{K}_\ell v)'
+    manim_scene: scenes/no_part2_deeponet_fno.py:FnoArchitecturePipelineScene
+    beats:
+      - speaker: host
+        text: Now put all pieces together into the full Fourier Neural Operator pipeline shown across the top banner and bottom composition equation.
+      - speaker: co_author
+        text: Stage one is pointwise lifting P, lifting input value A of x and coordinate x into d sub v hidden channels.
+      - speaker: host
+        text: Passing spatial coordinate x into lifting P lets the translation-invariant Fourier layers still know where walls, boundaries, and fine features sit.
+      - speaker: host
+        text: Next come L repeated Fourier blocks L one through L sub L, typically four blocks in standard one-dimensional and two-dimensional PDE models.
+      - speaker: co_author
+        text: Inside block l, truncated spectral path K sub l mixes global waves while pointwise linear skip W sub l acts at each point.
+      - speaker: host
+        text: Summing pointwise W sub l v and spectral K sub l v inside smooth GELU activation sigma updates the hidden feature field.
+      - speaker: co_author
+        text: Look at the bottom-left plot displaying four real latent channels evolving smoothly from lifting P across layers one, two, and three.
+      - speaker: co_author
+        text: Finally, pointwise projection Q maps the final hidden field v sub L back down to physical solution u of x.
+      - speaker: host
+        text: Watch the bottom-right test comparing full FNO with pointwise skip W turned on versus turning pointwise skip W off on non-periodic Darcy flow.
+      - speaker: co_author
+        text: Without skip W, the coral FFT curve bleeds at the walls, while turning skip W on locks the green curve onto truth.
+      - speaker: host
+        text: Standard FNO shines on uniform periodic boxes, while real engineering hardware involves curved wings, pipes, and unstructured meshes.
+      - speaker: co_author
+        text: That brings us to Part Three on modern variants, starting inside three dimensions with Geo-FNO coordinate warps and Graph Neural Operators.
+
+  - id: s11_gno_geofno_geometry_3d
+    kind: manim_3d
+    title: Graph Neural Operator and Geo-FNO geometry mapping
+    duration_s: 88.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Coordinate warps bend curved shapes onto cubes
+    equation: '\phi : D_{\mathrm{phys}} \to [0, 1]^3, \qquad \sum_{y \in B_r(x)} \kappa_\theta(x, y)\,v(y)\,w_y'
+    manim_scene: scenes/no_part3_variants_guide.py:GnoGeoFno3DScene
+    beats:
+      - speaker: host
+        text: Standard Fast Fourier Transforms need a regular rectangular grid, so how do neural operators handle curved ducts, airfoils, or irregular three-dimensional bodies?
+      - speaker: co_author
+        text: Look inside our rotating three-dimensional box at a curved, twisted physical domain D sub phys colored by its smooth pressure field.
+      - speaker: host
+        text: Geo-FNO learns a smooth invertible map phi pulling curved domain D sub phys onto uniform latent cube zero-one cubed in three dimensions.
+      - speaker: co_author
+        text: Watch our curved physical mesh deform smoothly right inside the box into a regular uniform three-dimensional computational cube ready for standard FFT layers.
+      - speaker: host
+        text: Because map phi keeps positive Jacobian det J sub phi everywhere, FFTs run fast in latent space before phi inverse maps back.
+      - speaker: host
+        text: What if your shape has sharp holes, disconnected surfaces, or raw unstructured point clouds that cannot smoothly warp into a single cube?
+      - speaker: co_author
+        text: That is where the Graph Neural Operator, or GNO, steps in by running kernel integration directly on nearby point neighborhoods in physical space.
+      - speaker: host
+        text: Look at that glowing teal sphere B sub r of x centered on one query node inside our three-dimensional point mesh.
+      - speaker: co_author
+        text: GNO sums edge kernel kappa sub theta times neighbor feature v of y and weight w sub y inside radius r.
+      - speaker: co_author
+        text: Modern hybrid models like GINO combine both worlds, pairing a GNO encoder on nearby mesh points with fast global FNO blocks in latent space.
+      - speaker: host
+        text: Now suppose geometry is handled well, while our costly PDE simulator can afford only fifteen training runs.
+      - speaker: co_author
+        text: When paired data is scarce or test inputs drift out of distribution, we bring the governing PDE straight into training via PINO next.
+
+  - id: s12_pino_physics_residual
+    kind: manim_2d
+    title: Physics-Informed Neural Operator PDE residual loss
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: PDE residual penalties guide unseen out-of-distribution inputs
+    equation: '\mathcal{L}(\theta) = \mathcal{L}_{\mathrm{data}}(\theta) + \lambda_{\mathrm{PDE}}\,\|\mathcal{N}(a, \mathcal{G}_\theta(a))\|_{L^2(D)}^2'
+    manim_scene: scenes/no_part3_variants_guide.py:PinoPhysicsResidualScene
+    beats:
+      - speaker: host
+        text: Purely data-driven neural operators learn fast when thousands of solved pairs are available, while scarce data or unseen high-frequency inputs make them drift.
+      - speaker: co_author
+        text: Physics-Informed Neural Operators, or PINO, fix that gap by adding the governing PDE residual straight into the training loss L of theta.
+      - speaker: host
+        text: Look at the bottom loss summing data term L sub data plus weight lambda sub PDE times squared PDE residual N.
+      - speaker: host
+        text: Here N of a and u is the governing PDE residual, which equals zero whenever prediction u solves the physics for input a.
+      - speaker: co_author
+        text: Because FNO predictions sit on regular grids or Fourier modes, we compute derivatives in N accurately with spectral or finite-difference rules.
+      - speaker: host
+        text: Test this on a real reaction-diffusion PDE with only fifteen training pairs and an unseen out-of-distribution forcing full of sharp waves.
+      - speaker: co_author
+        text: On the left plot, look at the gold data-only model with lambda sub PDE equal to zero, which misses the unseen ripples completely.
+      - speaker: co_author
+        text: Turn on physics weight lambda sub PDE equal to one point five, and watch green PINO lock right onto the dashed truth.
+      - speaker: host
+        text: On the right log chart, raising lambda sub PDE drops both solution L2 error and PDE residual more than ten times together.
+      - speaker: co_author
+        text: Better still, PINO can fine-tune weights at test time on one single unseen input using only the PDE residual with zero new solver data.
+      - speaker: host
+        text: Even with physics losses, global sine waves still ring around sudden jumps or decaying transients, leading directly to Wavelet and Laplace operators next.
+
+  - id: s13_wavelet_laplace_operators
+    kind: manim_2d
+    title: Wavelet and Laplace operators for sharp physics
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Localized wavelets and damped poles stop ringing
+    equation: '(\mathcal{K}_{\mathrm{WNO}} v)(x) = \mathcal{W}^{-1}\!\bigl(R_\phi \cdot \mathcal{W}(v)\bigr)(x)'
+    manim_scene: scenes/no_part3_variants_guide.py:WaveletLaplaceOperatorsScene
+    beats:
+      - speaker: co_author
+        text: Global Fourier sines stretch across the whole domain, so one sharp shock or localized spike forces Gibbs ringing waves everywhere in space.
+      - speaker: host
+        text: The Wavelet Neural Operator, or WNO, keeps the same transform-multiply-invert structure while swapping global FFTs for localized wavelet transforms W and W inverse.
+      - speaker: co_author
+        text: In the bottom rule, transform W splits field v into compact atoms psi sub j n across scale j and shift n.
+      - speaker: host
+        text: Multiplying those localized coefficients by learned weights R sub phi and applying inverse transform W inverse puts resolution right where shocks live.
+      - speaker: host
+        text: Look at our left numerical test comparing equal budgets of ten kept coefficients on a sharp piecewise step front.
+      - speaker: co_author
+        text: The coral global Fourier fit smears the jump and rings across every flat plateau, while the green Haar wavelet locks onto the jump crisply.
+      - speaker: host
+        text: What about non-periodic time signals that decay away smoothly from time zero toward infinity, where periodic Fourier waves wrap around wrongly?
+      - speaker: co_author
+        text: The Laplace Neural Operator works in complex frequency s using the Laplace transform over time t with damped poles s sub k.
+      - speaker: host
+        text: Because poles with negative real part decay like e to the s sub k t, Laplace modes track damped waves accurately.
+      - speaker: co_author
+        text: Choosing the right transform handles sharp features and decaying transients, while one tricky discrete trap can still break super-resolution in any grid operator.
+      - speaker: host
+        text: That hidden numerical trap is nonlinear frequency aliasing above the Nyquist limit, and we will expose and fix it next.
+
+  - id: s14_aliasing_nyquist_cno
+    kind: manim_2d
+    title: Aliasing, Nyquist limits, and super-resolution pitfalls
+    duration_s: 80.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Oversampled filtering stops nonlinear frequencies from folding
+    equation: '\sigma_{\mathrm{CNO}}(v) = \mathcal{D}_s \circ \mathcal{P}_{|k| < N/2} \circ \sigma \circ \mathcal{U}_s(v)'
+    manim_scene: scenes/no_part3_variants_guide.py:AliasingNyquistCnoScene
+    beats:
+      - speaker: co_author
+        text: Even when spectral layers keep modes below Nyquist frequency N over two, pointwise nonlinear activations sigma of v create brand-new higher frequencies.
+      - speaker: host
+        text: Take a sixteen-point grid with Nyquist cutoff k sub Nyq equal to eight, carrying mode k zero equal to five plus a slow wave.
+      - speaker: co_author
+        text: Squaring the mode-five cosine creates double harmonic two times five equals ten, sitting above Nyquist eight while slower waves stay below.
+      - speaker: co_author
+        text: On sixteen points, frequency ten cannot fit, so sampling folds that energy straight down to false aliased mode sixteen minus ten equals six.
+      - speaker: host
+        text: Look at the right bars below Nyquist eight, where only that tall coral spike at k equal to six misses the true blue spectrum.
+      - speaker: co_author
+        text: On the left spatial plot, that folded spike distorts the coral one-times activation curve far away from the true dashed bandlimited signal.
+      - speaker: host
+        text: Worse, because aliasing changes whenever grid size N changes, naive activations silently break exact continuous equivalence during zero-shot super-resolution.
+      - speaker: co_author
+        text: Convolutional Neural Operators, or CNO, cure this using the bottom four-step filter chain U sub s, sigma, P, and D sub s.
+      - speaker: host
+        text: Upsample v by factor s with U sub s, apply sigma finely, low-pass filter P below N over two, and downsample D sub s.
+      - speaker: co_author
+        text: Watch the aliased coral spike disappear completely as the green CNO two-times curve lands right on top of the true dashed bandlimited curve.
+      - speaker: host
+        text: With every core building block and pitfall now clear, let us put these operator families side by side into one practical decision guide.
+
+  - id: s15_choosing_operator_recap
+    kind: manim_2d
+    title: Choosing the right neural operator and recap
+    duration_s: 68.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Match geometry, data size, and smoothness to operators
+    equation: ""
+    manim_scene: scenes/no_part3_variants_guide.py:ChoosingOperatorRecapScene
+    beats:
+      - speaker: co_author
+        text: Whenever a new parametric PDE family lands on your desk, choose your neural operator by checking geometry, data budget, and solution smoothness first.
+      - speaker: host
+        text: For smooth physics on regular rectangular boxes, Fourier Neural Operators lead in speed, simplicity, and fast zero-shot super-resolution.
+      - speaker: co_author
+        text: When paired simulation data is scarce or test inputs step out of distribution, add governing PDE residual losses through PINO.
+      - speaker: host
+        text: For curved CAD bodies, airfoils, or scattered sensor arrays, pick Geo-FNO coordinate warps, Graph Neural Operators, or mesh-free DeepONet branch-trunk models.
+      - speaker: co_author
+        text: For sharp shocks, localized fronts, or strict grid consistency across scales, turn to Wavelet Neural Operators, Laplace poles, or anti-aliased CNO layers.
+      - speaker: co_author
+        text: Stepping back across our three-part journey, Part One moved from fixed vectors to continuous function spaces, paired training, and integral kernels.
+      - speaker: host
+        text: In Part Two, we unpacked DeepONet inner products, verified the Chen-Chen theorem, accelerated global layers via 2D FFTs, and built the full FNO pipeline.
+      - speaker: co_author
+        text: In Part Three, we warped curved 3D meshes with Geo-FNO and GNO, added PINO physics penalties, tamed shocks with wavelets, and fixed nonlinear aliasing.
+      - speaker: host
+        text: All fifteen hands-on neural operator labs across the eighteen-slide studio and the open-source code behind this video are linked right in the description below.
+      - speaker: co_author
+        text: Thanks for exploring neural operators from grids to function spaces with us, and we will see you in the next computational mechanics guide.
