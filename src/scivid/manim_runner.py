@@ -422,7 +422,8 @@ def _build_scene_classes():
                     self.play(*animations, run_time=anim_dt, **kwargs)
                     self._used_s += anim_dt
                     rem = dt - anim_dt
-                    if rem > 1.0e-3:
+                    min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
+                    if rem >= min_frame_s:
                         self.wait(rem)
                         self._used_s += rem
                     return dt
@@ -484,7 +485,8 @@ def _build_scene_classes():
 
         def pad_to_cue(self):
             remain = self.cue_seconds() - self._used_s
-            if remain > 1.0e-3:
+            min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
+            if remain >= min_frame_s:
                 self.wait(remain)
                 self._used_s += remain
             return remain
@@ -532,7 +534,8 @@ def _build_scene_classes():
                     self.play(*animations, run_time=anim_dt, **kwargs)
                     self._used_s += anim_dt
                     rem = dt - anim_dt
-                    if rem > 1.0e-3:
+                    min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
+                    if rem >= min_frame_s:
                         self.wait(rem)
                         self._used_s += rem
                     return dt
@@ -594,7 +597,8 @@ def _build_scene_classes():
 
         def pad_to_cue(self):
             remain = self.cue_seconds() - self._used_s
-            if remain > 1.0e-3:
+            min_frame_s = max(0.05, 1.5 / max(1.0, float(getattr(self.camera, "frame_rate", 30))))
+            if remain >= min_frame_s:
                 self.wait(remain)
                 self._used_s += remain
             return remain

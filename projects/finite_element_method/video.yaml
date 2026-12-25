@@ -1,0 +1,533 @@
+slug: finite_element_method
+title: How the Finite Element Method Works
+youtube_title: How the Finite Element Method Works (A Full Visual Guide)
+mode: duo_conversation
+voice_mode: duo_conversation
+theme: slate_3b1b
+fps: 60
+width: 1920
+height: 1080
+lufs: -14.0
+transition_s: 0.0
+burn_subtitles: false
+summary: A calm, two-person visual guide to the finite element method, from curved engineering shapes and weak integrals to hat basis functions, Gauss quadrature, stiffness assembly, 2D triangles, elasticity, and convergence theory.
+links:
+  web: https://hanfengzhai.com/file/teaching/tools/finite-element-method/#1
+  github: https://github.com/hanfengzhai/scientific-videos
+scenes:
+  - id: s01_curved_shapes
+    kind: manim_3d
+    title: Curved shapes and stress concentration
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Curved holes break simple square grids
+    equation: -\nabla \cdot (k \nabla u) = f
+    manim_scene: scenes/fem_part1_weak_form.py:CurvedShapesScene
+    beats:
+      - speaker: host
+        text: Today, the two of us are walking through the finite element method together, starting with a metal plate under steady tension and a round hole right in the middle.
+      - speaker: co_author
+        text: Look at how stress glows brightest along the top and bottom rim of that hole, climbing to three times the pull far away from the cutout.
+      - speaker: host
+        text: That peak hoop stress is why engineers care so much about curved boundaries, because cracks almost always start right on that curved rim.
+      - speaker: co_author
+        text: That same boundary challenge shows up in simpler fields like steady heat or flow, where minus divergence of k times gradient of u equals source load f inside region Omega.
+      - speaker: host
+        text: Here u is the unknown field we want to find, k is how easily the material passes flow or heat, and f is any load added inside region Omega.
+      - speaker: host
+        text: And the triangle symbol nabla simply collects the slopes of u in every space direction across the part.
+      - speaker: co_author
+        text: Now lay a regular square grid over that round hole. The curved wall turns into jagged stair steps that miss the true circle.
+      - speaker: host
+        text: That relative area mismatch, written E sub Omega, shrinks slowly at first order in step size h, leaving rough corners right where stress peaks sharply.
+      - speaker: co_author
+        text: The finite element method solves this shape problem by covering the part with body-fitted triangles that hug the curved hole tightly and pack tighter near high stress.
+      - speaker: co_author
+        text: With triangles hugging the curved rim, that area error shrinks like h squared, far faster than first order h.
+      - speaker: host
+        text: Even better, this mesh freedom works because the finite element method rewrites the equation as an integral over pieces, free from fixed square grid stencils.
+      - speaker: host
+        text: To see how that integral view works from the ground up, let us zoom down to a simple one-dimensional bar.
+
+  - id: s02_strong_vs_weak
+    kind: manim_2d
+    title: Strong form and weak form
+    duration_s: 76.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Weighting the error turns PDEs into integrals
+    equation: \int_0^L (-u''(x) - f(x))\, v(x)\, dx = 0
+    manim_scene: scenes/fem_part1_weak_form.py:StrongVsWeakScene
+    beats:
+      - speaker: co_author
+        text: We place our bar along position x from zero to length L, and compare the pointwise strong equation against its integral weak form.
+      - speaker: host
+        text: With conductivity k set to one for a moment, the strong law says minus u double prime of x equals source load f of x at every spot x.
+      - speaker: co_author
+        text: Here u of x is our unknown height or temperature, and u double prime of x measures how sharply the curve bends at spot x.
+      - speaker: host
+        text: Move f of x to the left side to write the pointwise error, called residual R of x, equal to minus u double prime minus f.
+      - speaker: co_author
+        text: For the exact solution, residual R of x must be zero everywhere along the bar.
+      - speaker: host
+        text: To move this check into an integral, multiply residual R of x by a smooth weight curve v of x, called a test function, and integrate from zero to L.
+      - speaker: co_author
+        text: Wait, if we test against just one curve v sub one, could positive and negative bumps in the error cancel out and give zero by chance?
+      - speaker: host
+        text: Yes, and you can see that right on screen. A wrong wavy residual can still integrate to zero against one lucky test shape.
+      - speaker: host
+        text: So we ask that the integral equal zero for every curve v in an admissible test space V respecting fixed walls, leaving no room for error waves to hide.
+      - speaker: co_author
+        text: For a continuous residual, checking every curve in V is just as strict as checking R of x equals zero at every point, but now everything lives inside an integral.
+      - speaker: host
+        text: And once the equation sits inside an integral, one classic calculus step lets us ease the smoothness rule, integration by parts.
+
+  - id: s03_integration_by_parts
+    kind: manim_2d
+    title: Integration by parts and weak slopes
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Sharing slopes lets cornered shapes work
+    equation: \int_0^L k\, u'(x)\, v'(x)\, dx = \int_0^L f(x)\, v(x)\, dx + [k\, u' v]_0^L
+    manim_scene: scenes/fem_part1_weak_form.py:IntegrationByPartsScene
+    beats:
+      - speaker: co_author
+        text: Bringing back conductivity k, start with the weighted integral of minus the derivative of k times u prime, minus f, all multiplied by test curve v.
+      - speaker: host
+        text: Right now, u carries two derivatives while test curve v carries none, which forces u to stay extra smooth everywhere.
+      - speaker: co_author
+        text: Integration by parts moves one derivative off u and hands it to v, giving the integral of k times u prime times v prime from zero to L.
+      - speaker: host
+        text: Look at what pops out on the right side too, the load integral of f times v plus a boundary flux term k times u prime times v taken at zero and L.
+      - speaker: co_author
+        text: Why does sharing that single derivative help so much when we want to build simple shape pieces?
+      - speaker: host
+        text: Watch what happens on screen as a smooth bend tightens into a sharp corner.
+      - speaker: host
+        text: The second derivative u double prime shoots up into an infinite spike right at the kink, so the strong equation breaks right there.
+      - speaker: co_author
+        text: Meanwhile, the first slope u prime simply jumps from one flat number to another, so its squared slope integral stays completely finite and calm.
+      - speaker: host
+        text: All curves whose values and first slopes have finite squared energy form the Sobolev space H one on zero to L.
+      - speaker: co_author
+        text: Inside H one, the left integral defines a symmetric energy form A of u and v that stays the same when we swap u and v.
+      - speaker: co_author
+        text: Best of all, because sharp corners are now legal inside H one, we can build our answer out of simple straight-line tent pieces.
+      - speaker: host
+        text: Let us construct those small tent pieces, called hat functions, right along our bar.
+
+  - id: s04_hat_functions
+    kind: manim_2d
+    title: Piecewise hat functions
+    duration_s: 76.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Simple small hats build any curve
+    equation: u_h(x) = \sum_{i=0}^{N} u_i\, \phi_i(x), \quad \phi_i(x_j) = \delta_{ij}
+    manim_scene: scenes/fem_part1_weak_form.py:HatFunctionsScene
+    beats:
+      - speaker: host
+        text: Cut the bar from zero to L into N short pieces meeting at mesh nodes x zero through x sub N.
+      - speaker: co_author
+        text: At each node x sub i, we place one simple tent curve phi sub i of x that rises in a straight line to height one at node i and drops to zero at its two neighbors.
+      - speaker: co_author
+        text: Everywhere past those two touching pieces, hat phi sub i stays completely flat at zero.
+      - speaker: host
+        text: We write that crisp corner rule as phi sub i at x sub j equals Kronecker delta sub i j, meaning one when i equals j and zero at every other node.
+      - speaker: co_author
+        text: Now scale each hat phi sub i by a node height u sub i and add all of them together to form our discrete curve u sub h of x.
+      - speaker: host
+        text: Because only hat phi sub i is nonzero at node i, the height of u sub h right at node x sub i is simply that number u sub i itself.
+      - speaker: co_author
+        text: Look at how lifting those node heights connects straight lines across every element so the connected curve hugs a smooth exact curve closely.
+      - speaker: host
+        text: Notice another nice feature. Every hat is continuous with a clean flat slope on each piece, so every sum lives safely inside H one.
+      - speaker: co_author
+        text: Even better, check how many other hats overlap hat phi sub i. Only the left neighbor and right neighbor share any nonzero ground with it.
+      - speaker: host
+        text: Every faraway pair of hats never meets at all, so almost every pairwise energy overlap between hats is zero.
+      - speaker: co_author
+        text: Now that we have a finite family of hat shapes, how do we pick the best node heights u sub i? That is what Galerkin projection solves.
+
+  - id: s05_galerkin_projection
+    kind: manim_2d
+    title: Galerkin projection and orthogonality
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Galerkin turns weak energy into Ku equals f
+    equation: a(u_h, v_h) = \ell(v_h) \implies a(u - u_h, v_h) = 0
+    manim_scene: scenes/fem_part1_weak_form.py:GalerkinProjectionScene
+    beats:
+      - speaker: host
+        text: Call the whole space of curves built from our hat basis V sub h.
+      - speaker: co_author
+        text: In Galerkin's method, we pick both our trial solution u sub h and every test shape v sub h from that same hat space V sub h.
+      - speaker: host
+        text: Plug our hat sum into the weak energy form A of u sub h and v sub h, testing against each hat shape in V sub h.
+      - speaker: host
+        text: Writing the right-hand integral as load rule L of v sub h gives one linear equation for every unknown node height.
+      - speaker: co_author
+        text: Put all those equations together and the whole PDE becomes one clean linear system, stiffness matrix K times unknown node vector u equals load vector f.
+      - speaker: host
+        text: Each entry K sub i j is the energy overlap A of phi sub j and phi sub i, while load f sub i integrates source f against hat phi sub i.
+      - speaker: co_author
+        text: Because swapping i and j leaves energy form A unchanged, matrix K is symmetric right away, and once we pin an end it is positive definite too.
+      - speaker: host
+        text: Now look at a deep geometric property hidden inside Galerkin's equation.
+      - speaker: host
+        text: Both exact solution u and hat curve u sub h match the same load against every v sub h, so their difference has zero energy overlap with every v sub h.
+      - speaker: co_author
+        text: Picture hat space V sub h as a flat floor and exact solution u as an arrow pointing above it.
+      - speaker: host
+        text: That zero energy product means error arrow e, which equals u minus u sub h, stands at a clean right angle to the whole floor V sub h, splitting energy by Pythagoras.
+      - speaker: co_author
+        text: Before we turn that right-angle property into error bounds, we first need a fast way to find every integral in matrix K, starting with one master element map.
+
+  - id: s06_reference_map
+    kind: manim_2d
+    title: Reference element map and Jacobian
+    duration_s: 76.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: One master interval handles every element
+    equation: x(\xi) = \frac{1-\xi}{2} x_1 + \frac{1+\xi}{2} x_2, \quad J = \frac{h_e}{2}
+    manim_scene: scenes/fem_part2_assembly.py:ReferenceMapScene
+    beats:
+      - speaker: host
+        text: In a real mesh, elements can sit anywhere and have different lengths, h sub e, equal to x sub two minus x sub one.
+      - speaker: co_author
+        text: Writing fresh integral formulas for every different physical piece would be slow and messy, so finite element codes map every piece onto one master parent interval.
+      - speaker: host
+        text: We define one fixed parent coordinate xi running from minus one on the left to plus one on the right.
+      - speaker: co_author
+        text: Two simple linear parent shapes map that master interval onto any physical element along the bar.
+      - speaker: co_author
+        text: We write x of xi as one minus xi over two times x sub one plus one plus xi over two times x sub two.
+      - speaker: host
+        text: Check the two ends. When xi is minus one, x lands right on x sub one, and when xi is plus one, x lands right on x sub two.
+      - speaker: co_author
+        text: Now see how stretching the physical bar scales every small length and every slope.
+      - speaker: host
+        text: The stretch ratio is the Jacobian J, the derivative of x with respect to xi, which is simply h sub e over two, half the element length.
+      - speaker: host
+        text: So any small length dx becomes J times d xi, while by the chain rule any slope with respect to x becomes one over J times the slope with respect to xi.
+      - speaker: co_author
+        text: Putting those two pieces into the stiffness integral turns every element on the whole mesh into an integral over the exact same master range minus one to one.
+      - speaker: host
+        text: And notice one clean bonus. The two factors of one over J from the two slopes partly cancel the single factor of J from dx, leaving one over J outside.
+      - speaker: co_author
+        text: Once every integral lives on minus one to one, how do we find its value to machine precision in just a few steps? That is where Gauss quadrature shines.
+
+  - id: s07_gauss_quadrature
+    kind: manim_2d
+    title: Gauss quadrature
+    duration_s: 76.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: A few smart points integrate polynomials cleanly
+    equation: \int_{-1}^{1} g(\xi)\, d\xi \approx \sum_{q=1}^{n_q} w_q\, g(\xi_q)
+    manim_scene: scenes/fem_part2_assembly.py:GaussQuadratureScene
+    beats:
+      - speaker: host
+        text: Now every element integral has the same form, the integral from minus one to one of a mapped function g of xi.
+      - speaker: co_author
+        text: To skip dozens of evenly spaced strips, Gauss quadrature picks n sub q smart sample spots xi sub q along with positive weights w sub q.
+      - speaker: co_author
+        text: We simply plug each sample spot xi sub q into g, multiply by its weight w sub q, and add the terms.
+      - speaker: host
+        text: Why are Gauss points so accurate? Because we are free to choose both the spots xi sub q and the weights w sub q, giving twice as many tunable knobs.
+      - speaker: co_author
+        text: That extra freedom lets n sub q points integrate any polynomial up to degree two n sub q minus one with zero error.
+      - speaker: host
+        text: Start with n sub q equals one. A single midpoint at xi equals zero with weight two integrates every straight line cleanly.
+      - speaker: co_author
+        text: Move up to n sub q equals two, with spots at plus and minus one over square root of three and weights equal to one, which integrates every cubic curve cleanly.
+      - speaker: host
+        text: Jump to n sub q equals three, placing spots at zero and plus or minus square root of three fifths with weights five ninths, eight ninths, and five ninths.
+      - speaker: host
+        text: Look at those three dots hitting the exact area under a wavy degree-five polynomial right on screen.
+      - speaker: co_author
+        text: Those special coordinates are the roots of the Legendre polynomials, and every weight stays positive and sums to two, the length of the parent piece.
+      - speaker: host
+        text: With our parent map and Gauss rule ready, we can now build the element stiffness block for a single piece.
+
+  - id: s08_element_stiffness
+    kind: manim_2d
+    title: Element stiffness matrix
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Each element builds one tiny stiffness block
+    equation: \mathbf{K}^e = \frac{k_e}{h_e} \begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}
+    manim_scene: scenes/fem_part2_assembly.py:ElementStiffnessScene
+    beats:
+      - speaker: host
+        text: Take one linear two-node element e with length h sub e and constant conductivity k sub e.
+      - speaker: co_author
+        text: Its two shape slopes form a tiny row called the gradient vector B, equal to one over h sub e times minus one and plus one.
+      - speaker: host
+        text: Because both entries of B stay constant across the whole element, B transpose times B is constant too, so just one Gauss point integrates it cleanly.
+      - speaker: co_author
+        text: Multiplying by element length h sub e and conductivity k sub e gives the classic two by two stiffness block K sub e.
+      - speaker: co_author
+        text: Its entries equal k sub e over h sub e times one, minus one, minus one, one.
+      - speaker: host
+        text: Look at the physics inside those four numbers. Making the piece shorter or more conductive raises k sub e over h sub e, making it stiffer against end differences.
+      - speaker: co_author
+        text: Now check what happens when both end nodes move up by the exact same height, which is the constant vector of ones.
+      - speaker: host
+        text: Multiply block K sub e by one and one, and each row sums to zero, giving zero internal force and zero energy.
+      - speaker: host
+        text: Physically, lifting an unpinned piece all together gives zero stretch and zero slope, so a lone piece has a free floating mode.
+      - speaker: co_author
+        text: What if straight lines are too stiff and we want curved polynomials inside each element? Add a middle node to build a quadratic P two element with three nodes.
+      - speaker: host
+        text: Now the slopes change in a straight line across the piece, so B transpose times B is quadratic and two Gauss points give the exact three by three block on screen.
+      - speaker: co_author
+        text: Whether two by two or three by three, every piece holds only its own small physics. Let us see how codes scatter all those element blocks into one global sparse matrix.
+
+  - id: s09_local_global_assembly
+    kind: manim_2d
+    title: Element-to-global assembly
+    duration_s: 82.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Element blocks scatter and add into K
+    equation: \mathbf{K} = \overset{N_e}{\underset{e=1}{\mathbf{A}}}\, \mathbf{K}^e, \quad K_{I,J} \mathrel{+}= K^e_{a,b}
+    manim_scene: scenes/fem_part2_assembly.py:AssemblyScene
+    beats:
+      - speaker: co_author
+        text: Line up four connected elements along our bar, sharing five global nodes numbered zero through four.
+      - speaker: host
+        text: Because energy adds piece by piece across all N sub e elements, we write the full scatter-add loop with assembly operator A, summing every element's own energy.
+      - speaker: co_author
+        text: To run that sum in code, every element keeps a small lookup table called the location map, written LM of e and a.
+      - speaker: host
+        text: Given element number e and element corners a and b, the location map hands back their global node indices I and J.
+      - speaker: co_author
+        text: Watch element one drop its two by two stiffness block right into rows and columns zero and one, inside the five by five global matrix K.
+      - speaker: host
+        text: Now element two lands on rows and columns one and two, and look right at the shared corner entry one, one.
+      - speaker: host
+        text: Both element one and element two meet at node one, so for unit k over h their ones add right on top of each other to make diagonal entry two.
+      - speaker: co_author
+        text: Drop in element three and element four, and the same scatter-add loop fills out the whole tridiagonal band cleanly.
+      - speaker: host
+        text: Meanwhile, every dark entry away from the three middle diagonals stays zero, because nodes that share no element never couple directly.
+      - speaker: co_author
+        text: Notice a neat link too. On a uniform one-dimensional mesh, the assembled inner rows give the scaled minus one, two, minus one finite difference pattern right away.
+      - speaker: host
+        text: But right now every row of K still sums to zero, meaning the whole assembled bar can still float up and down freely.
+      - speaker: co_author
+        text: How do we lock down that floating mode and solve for real numbers? That is where essential and natural boundary conditions come in.
+
+  - id: s10_boundary_conditions
+    kind: manim_2d
+    title: Essential and natural boundary conditions
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Pin one end and add flux to solve
+    equation: u(0) = g_0, \quad k\, u'(L) = \bar{q}
+    manim_scene: scenes/fem_part2_assembly.py:BoundaryConditionsScene
+    beats:
+      - speaker: host
+        text: Remember the boundary flux term, k times u prime times v, from integration by parts? Now we see how both wall types enter our linear system.
+      - speaker: co_author
+        text: At the left wall x equals zero, suppose we clamp the value directly to a known number g zero. This fixed-value rule is an essential, or Dirichlet, condition.
+      - speaker: host
+        text: At the right wall x equals L, suppose we apply a known inward heat flux or tip pull out q bar, meaning k times u prime at L equals q bar.
+      - speaker: co_author
+        text: That flux rule is called a natural, or Neumann, condition, because q bar drops straight into load vector f through the boundary term without changing matrix K.
+      - speaker: host
+        text: For clamped Dirichlet node zero, we already know u zero equals g zero, so we remove it from the unknowns cleanly.
+      - speaker: co_author
+        text: If we only overwrote row zero with a one on the diagonal, column zero would still hold nonzero entries and break the symmetry of matrix K.
+      - speaker: host
+        text: To keep symmetry, we lift column zero onto the right side, giving new load f tilde sub i equal to f sub i minus K sub i zero times g zero.
+      - speaker: host
+        text: Then we zero row zero and column zero, place a one on the diagonal, and set f tilde zero equal to g zero, leaving a symmetric positive-definite K tilde.
+      - speaker: co_author
+        text: Now the floating mode is gone. Solving K tilde times u equals f tilde gives the smooth bar curve u sub h right on screen.
+      - speaker: host
+        text: And engineers love one bonus step. Plug solved node vector u back into row zero of the original unpinned K raw times u minus f raw.
+      - speaker: co_author
+        text: That single dot product finds the exact support reaction R zero holding the clamped wall at height g zero.
+      - speaker: host
+        text: That finishes our whole one-dimensional finite element engine. Now let us step into two and three dimensions, starting with linear triangle elements.
+
+  - id: s11_linear_triangles
+    kind: manim_3d
+    title: Two-dimensional linear triangles
+    duration_s: 84.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Area ratios build three-dimensional triangle tents
+    equation: N_a(x,y) = \frac{A_a(x,y)}{A}, \quad \nabla N_a = \frac{1}{2A}\begin{bmatrix} y_b - y_c \\ x_c - x_b \end{bmatrix}
+    manim_scene: scenes/fem_part3_2d_theory.py:LinearTrianglesScene
+    beats:
+      - speaker: co_author
+        text: Moving from a one-dimensional bar to a flat two-dimensional shape, our simplest building block is a triangle with corners a, b, and c ordered counterclockwise.
+      - speaker: host
+        text: Lift corner a up to height one while keeping corners b and c down at zero, and watch a crisp three-dimensional pyramid tent rise over the triangle mesh.
+      - speaker: co_author
+        text: Just like our one-dimensional hats, shape function N sub a of x and y equals one at corner a and drops in a straight line to zero along edge b c.
+      - speaker: host
+        text: Pick any spot x, y inside the triangle and connect it to all three corners, cutting the triangle into three smaller sub-triangles.
+      - speaker: co_author
+        text: Here, the tent height N sub a equals the barycentric area ratio A sub a over total triangle area A, where A sub a is the piece opposite corner a.
+      - speaker: co_author
+        text: Check that rule at corner a. The opposite piece fills the whole triangle so the ratio is one, and on edge b c that piece shrinks to zero.
+      - speaker: host
+        text: Because N sub a is a flat tilted plane over the triangle, its gradient nabla N sub a is one constant vector everywhere inside that element.
+      - speaker: host
+        text: Its formula uses only the opposite edge, one over two A times y sub b minus y sub c and x sub c minus x sub b, pointing straight uphill.
+      - speaker: co_author
+        text: That constant slope makes the three by three triangle block easy to find, just k sub e times area A times the dot product of nabla N sub a and nabla N sub b.
+      - speaker: host
+        text: Look closely at that two A factor on the bottom. What happens if a mesh has a flat, skinny sliver triangle?
+      - speaker: co_author
+        text: As a triangle flattens and its area A shrinks compared to edge length, the gradient blows up and hurts matrix conditioning, so good meshes avoid sliver angles.
+      - speaker: host
+        text: Straight triangles fit polygons cleanly, but round holes still turn into short flat chords. Let us see how curved elements hug true arcs smoothly.
+
+  - id: s12_curved_elements
+    kind: manim_2d
+    title: Quadratic and curved isoparametric maps
+    duration_s: 78.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Curved maps bend squares onto arcs safely
+    equation: \mathbf{x}(\xi,\eta) = \sum_{a=1}^{n_{\text{en}}} N_a(\xi,\eta)\, \mathbf{x}_a, \quad \det \mathbf{J} > 0
+    manim_scene: scenes/fem_part3_2d_theory.py:CurvedElementsScene
+    beats:
+      - speaker: host
+        text: To hug round rims without needing thousands of tiny flat triangles, we add mid-side nodes along each edge so element sides can curve.
+      - speaker: co_author
+        text: Start from a clean parent square running from minus one to one along two reference axes, xi and eta.
+      - speaker: host
+        text: On an eight-node quadratic quad, called Q eight, we place four nodes at the corners and four more nodes halfway along the four sides, giving n sub e n equal to eight nodes.
+      - speaker: co_author
+        text: Here is the clever isoparametric idea, meaning we use the exact same quadratic shape functions N sub a for both shape and physics.
+      - speaker: co_author
+        text: Summing N sub a of xi and eta times physical node positions x sub a bends the parent square onto the true part and also builds unknown field u.
+      - speaker: host
+        text: Watch that flat parent square bend smoothly onto a round arc, matching curved walls at third-order h cubed accuracy with far fewer elements.
+      - speaker: co_author
+        text: In two dimensions, the stretch from parent axes xi, eta to physical x, y becomes a two by two Jacobian matrix J.
+      - speaker: host
+        text: Its determinant scales every tiny area dA as the determinant of J times d xi d eta, while J inverse turns parent gradients into physical slopes.
+      - speaker: co_author
+        text: That gives one strict shape safety check. At every Gauss point inside the element, the determinant of J must stay strictly greater than zero.
+      - speaker: host
+        text: Watch what happens when we drag a mid-side node too close to a corner, past the quarter-point mark.
+      - speaker: host
+        text: The determinant of J drops through zero and flips negative, folding the mapped element back over itself so the physics integral breaks.
+      - speaker: co_author
+        text: Keeping the determinant of J positive everywhere gives clean curved meshes ready for real physics, so let us run live two-dimensional heat and elasticity solvers.
+
+  - id: s13_2d_heat_elasticity
+    kind: manim_3d
+    title: Two-dimensional heat and elasticity solvers
+    duration_s: 86.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: One assembly engine solves heat and elasticity
+    equation: '\int_\Omega \boldsymbol{\varepsilon}(\mathbf{v}) : \mathbf{C} : \boldsymbol{\varepsilon}(\mathbf{u})\, d\Omega = \int_{\Gamma_t} \mathbf{t} \cdot \mathbf{v}\, d\Gamma'
+    manim_scene: scenes/fem_part3_2d_theory.py:HeatAndElasticityScene
+    beats:
+      - speaker: host
+        text: Now put every piece we built together, parent maps, element stiffness, scatter-add assembly, and wall pinning, on two real two-dimensional problems side by side.
+      - speaker: co_author
+        text: On the left, we solve steady heat flow on a triangle mesh, where every node holds one single unknown temperature u.
+      - speaker: host
+        text: The solved temperature field rises into a smooth three-dimensional glowing dome over the triangle plate, driven by the scalar integral of k times gradient u dot gradient v.
+      - speaker: co_author
+        text: On the right, the exact same finite element setup switches from scalar heat to solid mechanics and elastic bending.
+      - speaker: host
+        text: Take a clamped metal beam fixed on the left wall and pull its right tip down with surface traction vector t along edge Gamma sub t, tested by virtual shift field v.
+      - speaker: co_author
+        text: Now every mesh node carries two unknowns, horizontal shift u sub x and vertical shift u sub y, making a six by six stiffness block on each triangle.
+      - speaker: host
+        text: Inside each triangle, linear strain epsilon of u measures stretching and shearing, linked to stress through material elasticity tensor C built from Young's modulus E and Poisson's ratio nu.
+      - speaker: host
+        text: Grouping the shape slopes into three by six strain matrix B gives each element elastic block in one product, plate thickness t times area A times B transpose times C times B.
+      - speaker: co_author
+        text: Watch the assembled cantilever beam bend smoothly down under tip load while von Mises stress glows hottest right at the clamped root where bending peaks.
+      - speaker: host
+        text: That shared design is why switching from heat flow to solid bending swaps only the element physics block, keeping mesh assembly and linear solvers untouched.
+      - speaker: co_author
+        text: Seeing those meshes bend raises one key final question. How can we be sure our finite element answer is optimal, and how fast does its error shrink?
+      - speaker: host
+        text: That brings us to Cea's lemma and mesh refinement convergence.
+
+  - id: s14_cea_and_hp_convergence
+    kind: manim_2d
+    title: Energy optimality and mesh refinement
+    duration_s: 90.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Energy optimality sets exact convergence rates
+    equation: \|u - u_h\|_E = \min_{v_h \in V_h} \|u - v_h\|_E, \quad \|u - u_h\|_{H^1} \le C h^{\min(p,s)} \|u\|_{H^{s+1}}
+    manim_scene: scenes/fem_part3_2d_theory.py:CeaAndConvergenceScene
+    beats:
+      - speaker: co_author
+        text: Remember right-angle Galerkin orthogonality from earlier? It unlocks one of the cleanest rules in numerical math, called Cea's lemma.
+      - speaker: host
+        text: Measure error with the energy norm of u minus u sub h, equal to the square root of the gradient energy integral of error e with itself.
+      - speaker: co_author
+        text: Pick any competing hat curve v sub h in V sub h. Because exact error u minus u sub h stands at a right angle to u sub h minus v sub h, Pythagoras applies.
+      - speaker: co_author
+        text: The squared energy error of v sub h splits into the Galerkin energy error plus a second positive square.
+      - speaker: host
+        text: Dropping that extra square shows that finite element solution u sub h reaches the smallest energy error possible over every curve in V sub h.
+      - speaker: co_author
+        text: Here, u sub h always beats or matches the node interpolant I sub h of u that simply connects exact dots at the mesh nodes.
+      - speaker: host
+        text: Look on screen when conductivity k of x changes across the bar. Our Galerkin curve shifts slightly off the exact dots on purpose to win lower total slope energy.
+      - speaker: co_author
+        text: Because u sub h beats the interpolant, simple polynomial error bounds tell us right away how fast error drops as we refine the mesh.
+      - speaker: host
+        text: With element size h and degree p, H one slope error stays below mesh-free constant C times h to the p times the solution smoothness norm.
+      - speaker: host
+        text: Meanwhile, the root-mean-square error in L two drops one full order faster, shrinking like h to the power p plus one.
+      - speaker: co_author
+        text: On the log-log chart, shrinking h with linear P one elements drops slope and value errors at rates one and two, while quadratic P two elements steepen them to two and three.
+      - speaker: host
+        text: Shrinking element size is h refinement. Even better, on smooth fields, raising polynomial degree p on a fixed mesh, called p refinement, drops error exponentially fast.
+      - speaker: co_author
+        text: Wait, is there a catch when the shape has a sharp inside L-shaped corner?
+      - speaker: host
+        text: Yes, there is. Near a sharp inside corner, stress peaks so strongly that smoothness caps at s equals two thirds, flattening uniform mesh convergence to slope two thirds for any degree p.
+      - speaker: co_author
+        text: Packing small graded elements around that corner while raising degree p elsewhere brings back fast accuracy, tying shape, energy, and convergence together.
+
+  - id: s15_recap_cta
+    kind: manim_2d
+    title: Full FEM pipeline recap and live studio
+    duration_s: 52.0
+    speaker: host
+    voice_kind: cloned
+    on_screen: Explore the full eighteen-slide finite element studio
+    equation: ""
+    manim_scene: scenes/fem_part3_2d_theory.py:FemRecapCtaScene
+    beats:
+      - speaker: host
+        text: Now step back for a moment and see the whole finite element pipeline we built together across four connected stages.
+      - speaker: co_author
+        text: We started by moving from strong equations on curved parts to weak integrals, integration by parts, small hat functions, and right-angle Galerkin projection.
+      - speaker: co_author
+        text: From there, we mapped every piece onto one parent interval, integrated polynomials with Gauss points, built element stiffness blocks, scattered them into K, and pinned the walls.
+      - speaker: host
+        text: Next, we lifted hats into three-dimensional triangle tents, bent curved isoparametric elements safely with positive Jacobian determinant, and solved real heat and elastic beam bending.
+      - speaker: host
+        text: Finally, Cea's lemma proved our Galerkin answer wins in energy norm, setting exact h and p convergence rules even near sharp inside corners.
+      - speaker: co_author
+        text: Seeing these ideas live makes every step click even faster when you drag mesh nodes, test curved maps, and apply loads yourself.
+      - speaker: host
+        text: All sixteen hands-on finite element labs across the eighteen-slide studio and the open-source code behind this video are linked right in the description below.
+      - speaker: co_author
+        text: Thanks for walking through the finite element method with us, and we will see you in the next computational mechanics guide.
